@@ -1,4 +1,37 @@
+x-backend-image: &backend-image
+  image: real-estate-ai-backend:local
+  build: ./backend
+
 services:
+  postgres:
+    image: real-estate-ai-postgres:17.12
+    build: ./infrastructure/postgres
+    ports:
+      - "127.0.0.1:${REA_DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${REA_DB_NAME:-real_estate_dev}
+      POSTGRES_USER: ${REA_DB_USER:-real_estate_dev}
+      POSTGRES_PASSWORD: ${REA_DB_PASSWORD:-real_estate_dev_only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  migrate:
+    <<: *backend-image
+    command: ["/app/.venv/bin/python", "-m", "alembic", "upgrade", "head"]
+    environment: &db-environment
+      REA_DB_HOST: postgres
+      REA_DB_NAME: ${REA_DB_NAME:-real_estate_dev}
+      REA_DB_USER: ${REA_DB_USER:-real_estate_dev}
+      REA_DB_PASSWORD: ${REA_DB_PASSWORD:-real_estate_dev_only}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   frontend:
     build: ./frontend
     ports:
@@ -13,12 +46,17 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+
   backend:
-    build: ./backend
+    <<: *backend-image
     ports:
       - "127.0.0.1:${REA_BACKEND_PORT:-8000}:8000"
     environment:
+      <<: *db-environment
       REA_BACKEND_LOG_LEVEL: ${REA_BACKEND_LOG_LEVEL:-INFO}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -29,3 +67,6 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+
+volumes:
+  pgdata:

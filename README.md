@@ -6,9 +6,9 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-The FastAPI backend and Next.js frontend foundations run locally in Docker
-Compose. The frontend serves a Russian-language starter page while the catalog
-is under development.
+FastAPI, Next.js, and PostgreSQL with PostGIS and pgvector run locally in
+Docker Compose. The frontend serves a Russian-language starter page while the
+catalog is under development.
 
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
@@ -24,12 +24,27 @@ With Docker Compose available, run from the repository root:
 docker compose up --build --wait
 ```
 
-Open the [frontend](http://127.0.0.1:3000/) or [OpenAPI](http://127.0.0.1:8000/docs).
-The backend exposes
+Compose runs Alembic after PostgreSQL starts, then starts the backend once the
+migration succeeds. Open the [frontend](http://127.0.0.1:3000/) or [OpenAPI](http://127.0.0.1:8000/docs) or check
 `/api/v1/health/live` and `/api/v1/health/ready`. Readiness tracks the
-application lifecycle. Both services bind to loopback by default. To override
-a host port or the backend log level, copy `.env.example` to `.env` and
-adjust the values. Stop the local stack with `docker compose down`.
+application lifecycle. The services publish their ports only
+on loopback. Copy `.env.example` to `.env` to override the ports, log level,
+or local development credentials. PostgreSQL uses those credentials when it
+initializes an empty volume. Stop the stack with `docker compose down` to
+retain the database volume.
+
+For hybrid development, start only PostgreSQL with
+`docker compose up -d --build --wait postgres`, then run these PowerShell
+commands from the repository root. Use `../.env` if you configured overrides.
+
+```powershell
+cd backend
+uv sync --locked
+uv run --locked --env-file ../.env.example python -m alembic upgrade head
+uv run --locked --env-file ../.env.example uvicorn --app-dir src --factory real_estate_ai.main:create_app `
+  --loop real_estate_ai.infrastructure.database:database_loop_factory `
+  --host 127.0.0.1 --no-access-log --no-proxy-headers --no-server-header
+```
 
 ### Frontend checks
 
@@ -47,9 +62,12 @@ Run `npm run dev` for the frontend development server on port 3000.
 
 ### Backend checks
 
-Use Python 3.14.10 and uv 0.13.10 from the repository root.
+Use Python 3.14.10 and uv 0.13.10 for local checks. The integration tests use
+the database image built by Compose and start separate disposable PostgreSQL
+containers on dynamically assigned loopback ports.
 
 ```sh
+docker compose build postgres
 cd backend
 uv sync --locked
 uv run --locked ruff check

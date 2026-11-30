@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, sans-serif;
+  --color-background: #f5f7f3;
+  --color-foreground: #16271e;
+  --color-muted-foreground: #46584d;
+  --color-card: #ffffff;
+  --color-card-foreground: #16271e;
+  --color-accent: #1b6045;
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}

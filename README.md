@@ -6,7 +6,9 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-The FastAPI backend foundation runs locally in Docker Compose. The database, frontend, and application features will be added in later tasks.
+The FastAPI backend and Next.js frontend foundations run locally in Docker
+Compose. The frontend serves a Russian-language starter page while the catalog
+is under development.
 
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
@@ -14,7 +16,7 @@ The FastAPI backend foundation runs locally in Docker Compose. The database, fro
 - [Contributor instructions](AGENTS.md) define the development and review workflow.
 - [Changelog](CHANGELOG.md) records significant changes.
 
-## Run the backend
+## Run locally
 
 With Docker Compose available, run from the repository root:
 
@@ -22,13 +24,30 @@ With Docker Compose available, run from the repository root:
 docker compose up --build --wait
 ```
 
-Open [OpenAPI](http://127.0.0.1:8000/docs) or check
+Open the [frontend](http://127.0.0.1:3000/) or [OpenAPI](http://127.0.0.1:8000/docs).
+The backend exposes
 `/api/v1/health/live` and `/api/v1/health/ready`. Readiness tracks the
-application lifecycle. The service binds to loopback by default. To override
-the host port or application log level, copy `.env.example` to `.env` and
+application lifecycle. Both services bind to loopback by default. To override
+a host port or the backend log level, copy `.env.example` to `.env` and
 adjust the values. Stop the local stack with `docker compose down`.
 
-To run the checks outside Docker, use Python 3.14.10 and uv 0.13.10:
+### Frontend checks
+
+Use Node.js 24.22.3 and npm 11.19.1 from the `frontend` directory.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Run `npm run dev` for the frontend development server on port 3000.
+
+### Backend checks
+
+Use Python 3.14.10 and uv 0.13.10 from the repository root.
 
 ```sh
 cd backend

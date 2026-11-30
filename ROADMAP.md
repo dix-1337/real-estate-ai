@@ -34,7 +34,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 ## 2. Project Progress
 
 - Milestones: 0/6; A stages: 0/11; A tasks: 3/87 DONE; SPK: 1/14 PASSED.
-- Active task: нет. Next: FND-04 — Database & Migrations.
+- Active task: FND-05 — Frontend Foundation (IN_REVIEW).
 - Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). SPK-01 пройден. Матрица версий и pinning FND-02 согласованы.
 - Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -164,7 +164,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 #### FND-05 — Frontend Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
 **Dependencies:** FND-01, FND-02  
 **Design Prerequisites:** Стартовые версии; OD-01/11 в базовой части.
 
@@ -178,7 +178,11 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 **Verification:** Build, lint, typecheck, component tests.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-01):** реализация `d48a82d` от `main` `633d9a5`, Windows 11 / PowerShell, Docker Engine 29.7.2 (Linux amd64), Compose 5.4.0, Node.js 24.22.3 и npm 11.19.1. Использованы версии SPK-01 и дополнительно согласованные `@tanstack/react-query` 5.108.4, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2 и `jsdom` 31.0.1. `npm ci` прошёл с неизменным lockfile и 0 находок npm audit. `npm run lint`, `npm run typecheck`, `npm test` (1 passed) и `npm run build` прошли. Next.js предварительно отрендерил `/`.
+
+`docker compose --env-file .env.example -p real-estate-fnd05-smoke up --build -d --wait --wait-timeout 60` с портами 38051/38052 на loopback собрал и запустил оба сервиса. Оба healthcheck прошли, готовность backend вернула HTTP 200, frontend работал с UID 1000. Smoke в Chromium 158.0.8127.38 через Playwright 1.65.1 подтвердил HTTP 200, `lang=ru`, смену числа колонок, отсутствие горизонтального переполнения и переход к основному содержимому с клавиатуры на ширинах 320/768/1280 px. Временный Compose-проект остановлен и удалён.
+
+Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального архива) выявил блокирующие находки в первом образе на Bookworm. В итоговом образе `sha256:ee1eac8850f6b4a1cd61a8ff102fa3fd226adf9036c3b33d985749616d9d3583` на Alpine 3.24.4 с Node.js 24.22.3 и без npm в runtime зафиксированы 0 Critical/High, 7 Medium, 4 Low и 0 секретов. Medium относятся к системным OpenSSL/zlib. Node.js не загружает эти системные библиотеки, текущий HTTP-маршрут не выполняет CMS, QUIC, AES-GCM-SIV или обработку архивов. `trivy fs --scanners secret` по снимку исходников реализации не выявил секретов. Индивидуальные критерии выполнены. Ожидается приёмка владельца.
 
 #### FND-06 — API & Same-origin Integration
 

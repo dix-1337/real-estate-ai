@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 2/87 DONE; SPK: 1/14 PASSED.
-- Active task: FND-03 — Backend Foundation (IN_REVIEW).
+- Milestones: 0/6; A stages: 0/11; A tasks: 3/87 DONE; SPK: 1/14 PASSED.
+- Active task: нет. Next: FND-04 — Database & Migrations.
 - Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). SPK-01 пройден. Матрица версий и pinning FND-02 согласованы.
 - Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -83,7 +83,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 5. Phase A — Implementation Plan
 
-FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в статусе IN_REVIEW, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Стартовые версии foundation зафиксированы в SPK-01.
+FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в статусе DONE, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Стартовые версии foundation зафиксированы в SPK-01.
 
 
 ### A01 — Foundation & Compatibility
@@ -128,7 +128,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 #### FND-03 — Backend Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE\
 **Dependencies:** FND-01, FND-02  
 **Design Prerequisites:** Стартовые версии, OD-01.
 
@@ -142,7 +142,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 **Verification:** Unit, API smoke, build.
 
-**Evidence (2026-12-01):** ревизия `9eb5cb8`, Windows 11 / PowerShell, Docker Engine 29.7.2 (Linux amd64), Python 3.14.10 и uv 0.13.10. `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check` и `uv run --locked ruff format --check` прошли. `uv run --locked pytest -q`: 3 passed, включая проверку жизненного цикла readiness (503 → 200 → 503), разных trace ID у одновременных запросов и безопасных ошибок 400/403/404/405/422/500. `docker compose --env-file .env.example -p real-estate-fnd03-smoke build` и `up -d --wait` прошли. Реальный HTTP подтвердил обе health-ручки, OpenAPI 3.1, RFC 9457, корреляцию ответа с JSON-логом и отсутствие синтетического маркера в ответе и логах. Контейнер работал с UID 10001, запуск с неверной настройкой завершился ошибкой без раскрытия значения. Временный Compose-проект остановлен и удалён. Каких-либо зависимостей DB и LLM у readiness на этом этапе нет. SPK-01 повторно не запускался. Ожидается приёмка владельцем.
+**Evidence (2026-12-01):** ревизия `9eb5cb8`, Windows 11 / PowerShell, Docker Engine 29.7.2 (Linux amd64), Python 3.14.10 и uv 0.13.10. `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check` и `uv run --locked ruff format --check` прошли. `uv run --locked pytest -q`: 3 passed, включая проверку жизненного цикла readiness (503 → 200 → 503), разных trace ID у одновременных запросов и безопасных ошибок 400/403/404/405/422/500. `docker compose --env-file .env.example -p real-estate-fnd03-smoke build` и `up -d --wait` прошли. Реальный HTTP подтвердил обе health-ручки, OpenAPI 3.1, RFC 9457, корреляцию ответа с JSON-логом и отсутствие синтетического маркера в ответе и логах. Контейнер работал с UID 10001, запуск с неверной настройкой завершился ошибкой без раскрытия значения. Временный Compose-проект остановлен и удалён. Каких-либо зависимостей DB и LLM у readiness на этом этапе нет. SPK-01 повторно не запускался. Владелец принял FND-03. Статус DONE вступает в силу после merge.
 
 #### FND-04 — Database & Migrations
 

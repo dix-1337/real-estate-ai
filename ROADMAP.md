@@ -33,9 +33,9 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 1/87 DONE; SPK: 0/14 PASSED.
-- Active task: нет. Next: FND-02 — Stack Compatibility & Version Selection.
-- Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). Результаты bootstrap приведены в Evidence FND-01.
+- Milestones: 0/6; A stages: 0/11; A tasks: 1/87 DONE; SPK: 1/14 PASSED.
+- Active task: FND-02 — Stack Compatibility & Version Selection (IN_REVIEW).
+- Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). SPK-01 пройден. Матрица версий FND-02 ожидает согласования.
 - Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии, провайдеры, ресурсы, лицензия, бюджет и части OD остаются открытыми.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
@@ -83,7 +83,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 5. Phase A — Implementation Plan
 
-FND-01 в статусе DONE, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Сроки и конкретные версии не установлены.
+FND-01 в статусе DONE, FND-02 в статусе IN_REVIEW, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Сроки и конкретные версии не установлены.
 
 
 ### A01 — Foundation & Compatibility
@@ -110,7 +110,7 @@ FND-01 в статусе DONE, остальные задачи PLANNED. Общи
 
 #### FND-02 — Stack Compatibility & Version Selection
 
-**Stage:** A01 · **Type:** SPIKE · **Status:** PLANNED  
+**Stage:** A01 · **Type:** SPIKE · **Status:** IN_REVIEW\
 **Dependencies:** FND-01  
 **Design Prerequisites:** OD-01; SPK-01.
 
@@ -124,7 +124,7 @@ FND-01 в статусе DONE, остальные задачи PLANNED. Общи
 
 **Verification:** SPK-01, installation/build smoke, review версий.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-01):** [SPK-01](docs/TECHNICAL_SPIKES.md#spk-01--stack-compatibility) пройден на Windows 11 / Docker Linux amd64. Зафиксированы версии, ограничения Windows и ESLint, повторные установки из lockfiles, HTTP и PostgreSQL smoke, production-сборка Next.js и браузерный smoke. Матрица и правила pinning предложены владельцу. OD-01 в части версий ожидает согласования.
 
 #### FND-03 — Backend Foundation
 
@@ -1778,7 +1778,7 @@ FND-01 в статусе DONE, остальные задачи PLANNED. Общи
 
 | ID | Задачи/этап | Гипотеза | Условие успеха | Status |
 | --- | --- | --- | --- | --- |
-| SPK-01 | FND-02 | Stack Compatibility | Совместимые версии, минимальные сборки, lockfile policy. | PLANNED |
+| SPK-01 | FND-02 | Stack Compatibility | Совместимые версии, минимальные сборки, lockfile policy. | PASSED |
 | SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PLANNED |
 | SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PLANNED |
 | SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PLANNED |

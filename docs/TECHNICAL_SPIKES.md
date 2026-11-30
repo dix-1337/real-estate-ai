@@ -1,0 +1,92 @@
+# Технические эксперименты
+
+## SPK-01 — Stack Compatibility
+
+Дата проверки — 2026-12-01. Задача — FND-02. База эксперимента — `d4db5cb`.
+Владелец принял FND-02 и согласовал матрицу стартовых версий и правила pinning 2026-12-01. Остальные части OD-01 остаются открытыми.
+
+**Гипотеза.** Утверждённый стек собирается и выполняет минимальные сценарии
+на Windows с Linux-контейнером PostgreSQL. Установки воспроизводятся по
+`uv.lock` и `package-lock.json`. Критерии — успешные установки, запуск
+HTTP API, работа PostgreSQL с двумя расширениями, production-сборка
+frontend и smoke-проверки основных инструментов.
+
+### Среда и матрица
+
+Windows 11 Home x64 (10.0.26300), WSL 2.6.3, Docker Desktop
+`desktop-linux` (Engine 29.7.2, Compose 5.4.0, linux/x86_64).
+В PATH были Python 3.13.3, Node 24.13.1 и npm 11.8.0.
+`uv` 0.13.10 установлен через WinGet и вызван по полному пути.
+Проверенные runtime установлены в каталог эксперимента. ZIP Node сверён
+с SHA-256 из официального `SHASUMS256.txt`.
+
+| Слой | Согласованные версии | Официальные источники |
+| --- | --- | --- |
+| Python | CPython 3.14.10, uv 0.13.10 | [Жизненный цикл CPython](https://devguide.python.org/versions/), [CPython 3.14.10](https://www.python.org/downloads/release/python-31410/), [uv lock и sync](https://docs.astral.sh/uv/concepts/projects/sync/) |
+| Backend | FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.55.0 | [Политика версий FastAPI](https://fastapi.tiangolo.com/deployment/versions/), [Pydantic](https://docs.pydantic.dev/latest/install/), [Uvicorn](https://www.uvicorn.org/settings/) |
+| SQL и миграции | SQLAlchemy 2.1.9 (`asyncio`), Psycopg 3.3.9 (`binary`), Alembic 1.20.1 | [SQLAlchemy PostgreSQL dialect](https://docs.sqlalchemy.org/en/21/dialects/postgresql.html), [Psycopg 3](https://www.psycopg.org/psycopg3/docs/basic/install.html), [Alembic](https://alembic.sqlalchemy.org/en/latest/tutorial.html) |
+| PostgreSQL | PostgreSQL 17.12 Bookworm, PostGIS 3.7.0, pgvector 0.8.7 | [PostgreSQL support](https://www.postgresql.org/support/versioning/), [PGDG APT](https://www.postgresql.org/download/linux/debian/), [PostGIS 3.7.0](https://postgis.net/2026/10/PostGIS-3.7.0/), [pgvector](https://github.com/pgvector/pgvector) |
+| JavaScript | Node.js 24.22.3 LTS, npm 11.19.1 | [Node.js LTS](https://nodejs.org/en/about/previous-releases), [дистрибутив Node.js](https://nodejs.org/dist/v24.22.3/), [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/) |
+| Frontend | Next.js 16.4.6, React и React DOM 19.3.1, TypeScript 6.0.3, Tailwind CSS и `@tailwindcss/postcss` 4.3.5, PostCSS 8.5.34, shadcn CLI 4.23.1 | [Установка Next.js](https://nextjs.org/docs/app/getting-started/installation), [Tailwind v4 и React 19 в shadcn](https://ui.shadcn.com/docs/tailwind-v4), [shadcn CLI](https://ui.shadcn.com/docs/cli) |
+| Lint | Ruff 0.17.6, ESLint 10.16.0, `@next/eslint-plugin-next` 16.4.6, `typescript-eslint` 8.74.0 | [Ruff](https://docs.astral.sh/ruff/installation/), [поддержка ESLint](https://eslint.org/version-support/), [Next ESLint plugin](https://nextjs.org/docs/app/api-reference/config/eslint) |
+| Тесты | pytest 9.2.0, Testcontainers 4.15.0, Vitest 5.1.2, Playwright 1.65.1 | [pytest](https://docs.pytest.org/en/stable/getting-started.html), [Testcontainers](https://testcontainers-python.readthedocs.io/en/latest/), [Vitest](https://vitest.dev/guide/), [Playwright](https://playwright.dev/docs/intro) |
+
+Точные версии проверены по метаданным издателей в PyPI и npm Registry
+и по установленным пакетам. В frontend-пробе также закреплены
+`@types/node` 24.19.4, `@types/react` 19.3.3 и `@types/react-dom`
+19.3.0. Для сгенерированной кнопки пресет shadcn `base-nova` установил
+`@base-ui/react` 1.9.0, `class-variance-authority` 0.7.1, `cn`
+0.5.2, `lucide-react` 1.84.0 и `tw-animate-css` 1.4.0. Пресет
+служил для проверки генерации и сборки.
+
+### Проверки и фактический результат
+
+| Проверка | Команды и наблюдаемый эффект |
+| --- | --- |
+| Python, установка и lint | `uv python install 3.14.10 --no-bin`, `uv lock --python 3.14.10`, `uv sync --locked --python 3.14.10`, `uv lock --check`, `uv run --locked ruff check .`. Разрешено 39 пакетов, из них 38 установлены на Windows. Ruff прошёл. |
+| HTTP | `uv run --locked pytest -s -q`. Один тест поднимал Uvicorn на loopback и получил OpenAPI 3.1, HTTP 200 для `{"value":2}` и HTTP 422 для `{"value":0}` на маршруте с моделью Pydantic. |
+| PostgreSQL | Тот же прогон pytest. Второй тест создал отдельный контейнер PostgreSQL 17.12 с tmpfs и портом на loopback. Alembic выполнил upgrade с двумя `CREATE EXTENSION`; проверены версии, запросы `<->` и `ST_DWithin`, чтение записи через async SQLAlchemy/Psycopg и удаление тестовой таблицы на downgrade. Дополнительный HTTP-запрос к Uvicorn с `--loop spike_loop:make_loop` вернул 200 и `{"count":1}` из PostgreSQL. Итоговый прогон — 2 passed. |
+| JavaScript, генерация и lockfile | `npm install --strict-peer-deps`, `shadcn init --defaults --template next --no-monorepo button`, `npm install --package-lock-only`, `npm ci --strict-peer-deps`, `npm ls --depth=0`. shadcn сгенерировал кнопку, npm установил 389 пакетов из lockfile, SHA-256 файла при `npm ci` сохранился. |
+| Frontend | `npm run lint`, `npm run build`, `npm run typecheck`, `npm run unit`, `playwright install chromium`, `npm run e2e`. ESLint и `tsc --noEmit` прошли. Next.js собрал статическую страницу в production-режиме. Vitest — 1 passed. Playwright — 1 passed в Chromium 159.0.8154.6 (ревизия 1255): HTTP 200, видимый shadcn Button и вычисленный `padding-top: 16px` от Tailwind. |
+
+Временный DB-образ собран на базе
+`postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7`.
+`docker run --rm --entrypoint dpkg-query` подтвердил версии
+`postgresql-17-postgis-3` и `postgresql-17-postgis-3-scripts`
+`3.7.0+dfsg-2.pgdg12+1` и `postgresql-17-pgvector`
+`0.8.7-2.pgdg12+1`. Версии расширений подтверждены запросом к
+`pg_extension`. Это основа для повторной проверки образа в SPK-02.
+
+Контрольные суммы временных lockfiles (SHA-256):
+
+- `uv.lock` — `2cde9b2a18da41fd73b870d9cafe0d7b22aa778b3ca8b21a7d394d53c7f17147`.
+- `package-lock.json` — `b128b4c5f85678b1fef2b58c4360ff2e5a52c9f1f3ff06b339ee491bee0ab5f1`.
+
+### Ограничения и pinning
+
+- Windows: Psycopg async с системным `ProactorEventLoop` вернул
+  `InterfaceError`. Повтор с явным `SelectorEventLoop` через
+  `asyncio.run(..., loop_factory=...)` прошёл. Способ создания цикла
+  для тестового Uvicorn дополнительно проверен через `--loop` с импортируемой фабрикой. Интеграция в штатные точки входа относится к foundation. [Psycopg async](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
+- Docker: первое подключение Testcontainers подтвердило запуск PostgreSQL.
+  Финальный прогон использовал явный loopback, временное хранилище и
+  отключил Ryuk только для этого процесса. Контейнер удалялся контекстным
+  менеджером. Формат настройки тестового окружения и CI остаётся предметом FND-09.
+- ESLint 10 и `eslint-config-next@16.4.6` конфликтовали через peer
+  dependencies, включая `eslint-plugin-import` и `eslint-plugin-jsx-a11y`.
+  Кандидат — ESLint 10, рекомендованные правила `typescript-eslint` и
+  рекомендованные/Core Web Vitals правила официального Next-плагина напрямую.
+  Установка с `--strict-peer-deps` прошла без `--force` и
+  `--legacy-peer-deps`. TypeScript 6.0.3 попадает в диапазон
+  `typescript-eslint` `>=4.8.4 <6.1.0`.
+- Для foundation закрепить точные версии runtime, менеджеров пакетов и прямых
+  зависимостей согласно согласованной матрице. Проверять актуальность
+  `uv.lock` через `uv lock --check` и устанавливать через
+  `uv sync --locked`. Коммитить `package-lock.json` вместе с манифестом и
+  устанавливать через `npm ci`. Обновлять версии и lockfiles осознанно в одном
+  изменении с повтором затронутых проверок. Для образов закреплять patch-тег
+  и digest, для расширений PostgreSQL — версии пакетов PGDG.
+- Результаты относятся к указанной смеси Windows и linux/amd64. Полный
+  Compose-запуск, переносимость на другие платформы, CI и стек AI данным
+  экспериментом не проверялись. Временные smoke-файлы и lockfiles служили
+  эксперименту. Рабочие lockfiles появятся вместе с пакетами приложений.

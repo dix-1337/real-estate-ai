@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 6/87 DONE; SPK: 4/14 PASSED.
-- Active task: FND-07 — IN_REVIEW, SPK-04 пройден. Ожидаются независимое ревью доступа и приёмка владельца.
+- Milestones: 0/6; A stages: 0/11; A tasks: 7/87 DONE после merge FND-07; SPK: 4/14 PASSED.
+- Active task: FND-07 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -220,7 +220,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-07 — Object Storage Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-02, FND-03, FND-04  
 **Design Prerequisites:** OD-01/07/08; SPK-04; согласовать S3-сервис.
 
@@ -234,9 +234,9 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-04, integration, failure/recovery.
 
-**Evidence:** 2026-12-01, `e326f34`. [SPK-04](docs/TECHNICAL_SPIKES.md#spk-04--s3-compatibility) подтвердил S3 операции, ограничения доступа, отсутствие объекта после прерванного PUT, сохранность после пересоздания контейнера и восстановление из архива в пустой том. `uv sync --locked`, Ruff и backend pytest (5 passed) прошли. Полный Compose build и чистый запуск прошли, включая S3 smoke из backend. OpenAPI drift check и Playwright (3 passed) прошли. Независимое ревью доступа и приёмка владельца ожидаются.
+**Evidence:** 2026-12-01, `e326f34`. [SPK-04](docs/TECHNICAL_SPIKES.md#spk-04--s3-compatibility) подтвердил S3 операции, ограничения доступа, отсутствие объекта после прерванного PUT, сохранность после пересоздания контейнера и восстановление из архива в пустой том. `uv sync --locked`, Ruff и backend pytest (5 passed) прошли. Полный Compose build и чистый запуск прошли, включая S3 smoke из backend. OpenAPI drift check и Playwright (3 passed) прошли.
 
-Исправление P2 по независимому ревью: `weed mini` слушает loopback контейнера, в сеть backend передаётся только S3. В изолированном проекте `rea-fnd07-filer` команда `docker compose up -d --wait --no-build backend` прошла. Из backend TCP-подключения к HTTP/gRPC Filer, Master, Volume и Admin отклонены, S3 CRUD и анонимный GET (403) подтверждены. Через loopback хоста прошли четыре параллельные загрузки, скачивания и удаления. Ожидается подтверждение исправления P2.
+Исправление P2 в `3e9b88d` по независимому ревью: `weed mini` слушает loopback контейнера, в сеть backend передаётся только S3. В изолированном проекте `rea-fnd07-filer` команда `docker compose up -d --wait --no-build backend` прошла. Из backend TCP-подключения к HTTP/gRPC Filer, Master, Volume и Admin отклонены, S3 CRUD и анонимный GET (403) подтверждены. Через loopback хоста прошли четыре параллельные загрузки, скачивания и удаления. Владелец подтвердил прохождение независимого ревью, закрытие P2 и приёмку FND-07 2026-12-01.
 
 #### FND-08 — Durable Queue & Worker
 

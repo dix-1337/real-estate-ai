@@ -11,3 +11,5 @@
 - PostgreSQL with PostGIS and pgvector, an Alembic startup migration, async database sessions, and isolated PostgreSQL integration tests.
 - Next.js frontend foundation with a responsive Russian-language starter page,
   shared UI and query provider, component testing, and a local Compose service.
+- Same-origin API routing, OpenAPI-generated TypeScript types with a drift
+  check, and API readiness feedback in the frontend.

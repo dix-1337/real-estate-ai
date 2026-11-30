@@ -127,3 +127,32 @@ pytest, контейнер удалялся контекстным менедж�
 `0.8.7-2.pgdg12+1`. Рецепт закрепляет базовый образ и три прямых пакета.
 Транзитивные пакеты APT зависят от состояния репозиториев при сборке.
 Результат относится к проверенному окружению и синтетическим данным.
+
+## SPK-05 — OpenAPI & TypeScript Integration
+
+**Статус:** PASSED, 2026-12-01. База эксперимента — `bcaffe2`, Windows 11 /
+PowerShell, Docker Engine 29.7.2, Next.js 16.4.6, TypeScript 6.0.3,
+openapi-typescript 7.13.0 и Playwright 1.65.1 с локальным Chrome.
+
+**Гипотеза.** Next.js может проксировать `/api/v1/*` на существующий FastAPI
+и читать тот же API из SSR. OpenAPI 3.1 достаточно для генерации типов ответов
+и проверки drift.
+
+| Проверка | Результат |
+| --- | --- |
+| `docker compose --env-file .env.example -p real-estate-spk05 up -d --wait --no-build backend` | PostgreSQL, миграция и FastAPI стартовали в изолированном проекте. Использованы альтернативные loopback-порты, поскольку Windows не дал привязать 5432. |
+| Next.js dev с временным rewrite и Playwright | SSR без JavaScript отобразил `ready`. Браузер получил 200 по origin Next.js. Запрос к отсутствующему маршруту вернул 404 и `application/problem+json`. `X-Trace-ID` совпал с `trace_id` в теле. |
+| Два запуска `openapi-typescript` с OpenAPI URL FastAPI, затем `--check` | HTTP вернул OpenAPI 3.1. Хеш сгенерированного файла совпал при повторной генерации. Проверка актуальности завершилась кодом 0. |
+| `--check` со схемой, где добавлено значение enum `Health.status` | Код 1 и сообщение `Generated types are not up-to-date!`. Проверка исходной схемы снова вернула 0. |
+| `tsc --ignoreConfig --strict --noEmit --skipLibCheck` | TypeScript 6.0.3 принял тип ответа readiness из сгенерированного `paths`. |
+
+**Решение OD-01, согласовано владельцем при условии успешного SPK-05.**
+Браузер использует относительные URL, Next.js rewrites маршрутизирует только
+`/api/v1/*`, SSR использует заданный на сервере origin FastAPI. В standalone
+rewrite определяется при сборке, поэтому Compose использует один внутренний
+адрес для сборки и выполнения. Для генератора выделен отдельный npm lockfile
+с TypeScript 5 как peer-зависимостью. Версия TypeScript приложения — 6.0.3.
+
+Проверки сессий, CSRF и SSE относятся к SPK-07 и SPK-10. Актуальность
+генерируемых типов проверяется локальной командой FND-06. Подключение CI
+предусмотрено FND-09.

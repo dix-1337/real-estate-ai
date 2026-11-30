@@ -1,0 +1,124 @@
+import json
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from http import HTTPStatus
+from typing import Literal
+from uuid import uuid4
+
+import uvicorn
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException
+
+from real_estate_ai.config import Settings
+from real_estate_ai.problems import Problem, problem_response
+
+logger = logging.getLogger("real_estate_ai")
+http_error_codes = {
+    400: "BAD_REQUEST",
+    404: "RESOURCE_NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+}
+forwarded_error_headers = {"allow", "retry-after", "www-authenticate"}
+
+
+class Health(BaseModel):
+    status: Literal["alive", "ready"]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.ready = True
+    try:
+        yield
+    finally:
+        app.state.ready = False
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Real Estate AI", version="0.1.0", lifespan=lifespan)
+    app.state.ready = False
+
+    @app.middleware("http")
+    async def trace_request(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        trace_id = uuid4().hex
+        request.state.trace_id = trace_id
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Logs and responses only contain fields chosen by the application.
+            response = problem_response(request, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
+        response.headers["X-Trace-ID"] = trace_id
+        level = logging.ERROR if response.status_code >= 500 else logging.INFO
+        logger.log(
+            level,
+            json.dumps(
+                {
+                    "event": "http_request_completed",
+                    "trace_id": trace_id,
+                    "status": response.status_code,
+                }
+            ),
+        )
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def handle_http_error(request: Request, error: HTTPException) -> Response:
+        status = HTTPStatus(error.status_code)
+        headers = {
+            name: value
+            for name, value in (error.headers or {}).items()
+            if name.lower() in forwarded_error_headers
+        }
+        code = http_error_codes.get(status, "HTTP_ERROR")
+        if status >= 500:
+            code = "INTERNAL_ERROR"
+        return problem_response(request, status, code, headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(request: Request, error: RequestValidationError) -> Response:
+        if any(item["type"] == "json_invalid" for item in error.errors()):
+            return problem_response(request, HTTPStatus.BAD_REQUEST, "BAD_REQUEST")
+        return problem_response(request, HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR")
+
+    @app.get("/api/v1/health/live")
+    async def live() -> Health:
+        return Health(status="alive")
+
+    @app.get(
+        "/api/v1/health/ready",
+        response_model=Health,
+        responses={
+            503: {
+                "description": "Application startup has not completed.",
+                "content": {"application/problem+json": {"schema": Problem.model_json_schema()}},
+            }
+        },
+    )
+    async def ready(request: Request) -> Health | Response:
+        if not request.app.state.ready:
+            return problem_response(request, HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE")
+        return Health(status="ready")
+
+    return app
+
+
+def main() -> None:
+    settings = Settings.from_environment()
+    logging.basicConfig(level=settings.log_level, format="%(message)s")
+    uvicorn.run(
+        create_app(),
+        host="0.0.0.0",
+        port=8000,
+        access_log=False,
+        proxy_headers=False,
+        server_header=False,
+    )
+
+
+if __name__ == "__main__":
+    main()

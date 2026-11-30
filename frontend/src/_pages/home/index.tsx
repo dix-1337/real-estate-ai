@@ -1,7 +1,9 @@
 import { ru } from "@/shared/i18n/ru";
 import { Card } from "@/shared/ui/card";
 
-export function HomePage() {
+import { ApiStatus } from "./api-status";
+
+export function HomePage({ initiallyReady }: { initiallyReady: boolean }) {
   const { title, description, statusTitle, statusDescription } = ru.home;
 
   return (
@@ -16,6 +18,7 @@ export function HomePage() {
         <Card className="border-t-4 border-accent p-5 sm:p-6">
           <h2 id="status-title" className="text-lg font-semibold">{statusTitle}</h2>
           <p className="leading-relaxed text-muted-foreground">{statusDescription}</p>
+          <ApiStatus initiallyReady={initiallyReady} />
         </Card>
       </section>
     </div>

@@ -24,11 +24,14 @@ With Docker Compose available, run from the repository root:
 docker compose up --build --wait
 ```
 
-Compose runs Alembic after PostgreSQL starts, then starts the backend once the
-migration succeeds. Open the [frontend](http://127.0.0.1:3000/) or [OpenAPI](http://127.0.0.1:8000/docs) or check
-`/api/v1/health/live` and `/api/v1/health/ready`. Readiness tracks the
-application lifecycle. The services publish their ports only
-on loopback. Copy `.env.example` to `.env` to override the ports, log level,
+Compose runs Alembic after PostgreSQL starts, then starts the backend and
+frontend. Open the [frontend](http://127.0.0.1:3000/) or check
+[`/api/v1/health/ready`](http://127.0.0.1:3000/api/v1/health/ready) on
+the same origin. Next.js proxies `/api/v1/*` to FastAPI. Server rendering
+queries FastAPI on the internal Compose network. Readiness tracks the
+application lifecycle. [OpenAPI docs](http://127.0.0.1:8000/docs) are available
+on the backend development port. The services publish their ports only on
+loopback. Copy `.env.example` to `.env` to override the ports, log level,
 or local development credentials. PostgreSQL uses those credentials when it
 initializes an empty volume. Stop the stack with `docker compose down` to
 retain the database volume.
@@ -58,7 +61,36 @@ npm test
 npm run build
 ```
 
-Run `npm run dev` for the frontend development server on port 3000.
+Run `npm run dev` for the frontend development server on port 3000. In
+hybrid development, Next.js targets `http://127.0.0.1:8000` by default.
+Set `REA_BACKEND_ORIGIN` in the frontend process if you start FastAPI on
+another port. For a custom standalone build, set the same backend origin
+at build time (the rewrite destination) and runtime (server rendering).
+The Compose image uses `http://backend:8000` in both places.
+
+With the stack running, install Chromium once and run the smoke tests
+from `frontend`. Set `REA_E2E_ORIGIN` if you use a different frontend port.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+### OpenAPI types
+
+Run these commands from the repository root with FastAPI running. Use the
+backend URL of the revision under test. The separate tool lockfile pins
+openapi-typescript and its TypeScript 5 peer.
+
+```sh
+npm --prefix tools/openapi ci
+npm --prefix tools/openapi run generate -- http://127.0.0.1:8000/openapi.json
+npm --prefix tools/openapi run check -- http://127.0.0.1:8000/openapi.json
+```
+
+Commit updates to the generated `frontend/src/shared/api/schema.ts` with
+the source contract changes. The check exits with a failure if generated
+types are out of date and leaves the file untouched.
 
 ### Backend checks
 

@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 5/87 DONE после merge FND-04; SPK: 2/14 PASSED.
-- Active task: FND-04 — принята владельцем при выполнении обновлённых критериев. FND-05 в статусе DONE.
+- Milestones: 0/6; A stages: 0/11; A tasks: 6/87 DONE после merge FND-06; SPK: 3/14 PASSED.
+- Active task: FND-06 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -196,7 +196,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-06 — API & Same-origin Integration
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-03, FND-04, FND-05  
 **Design Prerequisites:** OD-01; SPK-05; выбрать механизм local same-origin.
 
@@ -210,7 +210,13 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-05, real HTTP, generation diff, E2E smoke.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-01).** Проверенная ревизия `c81cfd7`. Windows 11 / PowerShell, Docker Engine 29.7.2, Compose 5.4.0, Node.js 24.22.3, npm 11.19.1, Python 3.14.10. [SPK-05](docs/TECHNICAL_SPIKES.md#spk-05--openapi--typescript-integration) пройден. Механизм local same-origin согласован в рамках OD-01.
+
+- `docker compose --env-file .env.example -p real-estate-fnd06-smoke up --build -d --wait` прошла на временном томе и отдельных loopback-портах. Alembic завершился с кодом 0. Production Next.js собрал динамический SSR. `curl.exe` подтвердил 200 через frontend и реальную ошибку 404 в формате RFC 9457 с совпадающими `X-Trace-ID` и `trace_id`. При остановке FastAPI SSR вернул страницу с русскоязычным сообщением, proxy вернул 500 без внутреннего адреса в теле. После запуска FastAPI SSR снова показал доступность, proxy вернул 200.
+- `npm --prefix tools/openapi ci --no-audit --no-fund` и команды `run generate` / `run check` с адресом `/openapi.json` прошли. Повторная генерация из Compose сохранила SHA-256 файла. `run check` с изменённым enum вернула ожидаемый код 1 и сохранила файл. Подключение CI предусмотрено FND-09.
+- `npm run lint`, `npm run typecheck`, `npm test` (7 passed) и `npm run test:e2e` (3 passed на Compose и 3 passed на Next.js dev с FastAPI в Docker) прошли. E2E использовал Chromium Headless Shell 159.0.8154.6 и подтвердил SSR без JavaScript, реальный браузерный запрос на том же origin, индикацию загрузки, безопасную ошибку и повтор. `./.venv/Scripts/python.exe -m pytest -q --tb=short` в backend — 5 passed, включая PostgreSQL integration.
+
+Функциональные AC подтверждены. Владелец принял FND-06 2026-12-01. После приёмки обновлён ROADMAP, результаты относятся к указанной проверенной ревизии. Статус DONE вступает в силу после merge владельцем.
 
 #### FND-07 — Object Storage Foundation
 
@@ -1796,7 +1802,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 | SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PASSED |
 | SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PLANNED |
 | SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PLANNED |
-| SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PLANNED |
+| SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PASSED |
 | SPK-06 | FND-10; RAG-01/RAG-02; A07 | Local Resource Consumption | CPU/RAM/disk, profiles, repeat A07–08; измерить без загрузки модели в каждый процесс. | PLANNED |
 | SPK-07 | IDN-02; AIC-04 | Sessions, Cookies, CSRF & Next SSR | Real HTTP cookie forwarding/Origin/CSRF/logout/revoke/cache isolation; SSE повтор в A07. | PLANNED |
 | SPK-08 | PRP-01 → PRP-08 | Map & Geospatial Integration | Предварительный compatibility/terms до PRP-08; окончательно общие фильтры, spatial/coordinates и tiles failure. | PLANNED |

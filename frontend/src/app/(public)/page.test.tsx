@@ -1,15 +1,16 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
+import { HomePage } from "@/_pages/home";
+
 import PublicLayout from "./layout";
-import Page from "./page";
 
 afterEach(cleanup);
 
 test("the public page exposes a main landmark and a link that skips to it", () => {
   render(
     <PublicLayout>
-      <Page />
+      <HomePage initiallyReady />
     </PublicLayout>,
   );
 
@@ -20,4 +21,5 @@ test("the public page exposes a main landmark and a link that skips to it", () =
     .toBeTruthy();
   expect(within(main).getByRole("region", { name: "Каталог готовится к запуску" }).textContent)
     .toContain("Объявления и инструменты поиска пока недоступны.");
+  expect(within(main).getByRole("status").textContent).toBe("Сервис доступен");
 });

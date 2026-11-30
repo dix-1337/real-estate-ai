@@ -40,8 +40,9 @@ commands from the repository root. Use `../.env` if you configured overrides.
 cd backend
 uv sync --locked
 uv run --locked --env-file ../.env.example python -m alembic upgrade head
-$env:PYTHONPATH = "src"
-uv run --locked --env-file ../.env.example python -m real_estate_ai.main
+uv run --locked --env-file ../.env.example uvicorn --app-dir src --factory real_estate_ai.main:create_app `
+  --loop real_estate_ai.infrastructure.database:database_loop_factory `
+  --host 127.0.0.1 --no-access-log --no-proxy-headers --no-server-header
 ```
 
 Use Python 3.14.10 and uv 0.13.10 for local checks. The integration tests use

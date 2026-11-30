@@ -33,9 +33,9 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 3/87 DONE; SPK: 1/14 PASSED.
-- Active task: нет. Next: FND-04 — Database & Migrations.
-- Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). SPK-01 пройден. Матрица версий и pinning FND-02 согласованы.
+- Milestones: 0/6; A stages: 0/11; A tasks: 3/87 DONE; SPK: 2/14 PASSED.
+- Active task: FND-04 — Database & Migrations (BLOCKED, разбор находок Trivy уровня Critical/High).
+- Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B). SPK-01 и SPK-02 пройдены, стартовые версии и рецепт образа PostgreSQL согласованы.
 - Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
@@ -146,7 +146,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 #### FND-04 — Database & Migrations
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** BLOCKED\
 **Dependencies:** FND-02, FND-03  
 **Design Prerequisites:** OD-01/08; SPK-02; согласовать image.
 
@@ -160,7 +160,15 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 **Verification:** SPK-02, integration, migration/restart tests.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-01).** Ревизия `cea35e5`, Windows 11 / PowerShell, Docker Engine 29.7.2 (Linux amd64), Compose 5.4.0, Python 3.14.10 и uv 0.13.10. Владелец согласовал рецепт образа из [SPK-02](docs/TECHNICAL_SPIKES.md#spk-02--postgresql--pgvector--postgis). Функциональные AC подтверждены:
+
+- `uv lock --check`, `uv sync --locked`, `uv run --locked ruff check` и `uv run --locked ruff format --check` прошли. `uv run --locked pytest tests/integration -q --tb=short` — 2 passed. `uv run --locked pytest -q` — 5 passed. Реальный PostgreSQL в отдельном Testcontainers подтвердил наличие обоих расширений в одной БД, upgrade/downgrade и повторный upgrade, commit/rollback, CHECK, конкурирующий INSERT по одному PRIMARY KEY, точный векторный и пространственный поиск.
+- `docker compose --env-file .env.example -p <test-project> build` и `up --build --wait` прошли на чистом томе. Alembic завершился с кодом 0, HTTP readiness вернул 200. После `restart postgres`, `up -d --force-recreate --wait postgres` и `run --rm --no-deps migrate` сохранились запись 42 и ревизия `0001`. При неверном пароле Alembic завершился с кодом 1, backend остался в состоянии Created, синтетическое значение отсутствовало в логах. БД публиковалась на loopback. Временные Compose-проекты и их тома удалены.
+- В гибридном запуске `uv run --locked --env-file ../.env.example python -m alembic current` с адресом тестового Compose подтвердил `0001 (head)`. Локальный Uvicorn с `SelectorEventLoop` вернул HTTP 200 на readiness. `alembic upgrade head --sql` сформировал транзакционную миграцию. Временная генерация ревизии из шаблона создала валидный Python-файл.
+
+**Блокер §9.4.** Trivy 0.76.2 (`image --scanners vuln,secret --input` для локальных архивов образов) сообщил о 5 Critical и 178 High в PostgreSQL (`af515038250c`) и 2 Critical и 49 High в backend (`afa24ff6ddb8`). В сохранённом образе FND-03 (`1afc90799e9b`) набор Critical/High backend совпал по пакету, версии и ID. В PostgreSQL среди Critical есть находка по Go stdlib, встроенной в `gosu`, и находки по системным библиотекам Debian. Применимость находок к конфигурации проекта и план исправления требуют отдельного разбора. Trivy не обнаружил секреты в обоих образах и снимке исходников ревизии `cea35e5`. До приёмки нужны разбор и устранение применимых блокирующих находок, независимое ревью транзакций/конкурентности и ревью владельца.
+
+При первичном разборе CVE-2023-45853 Debian подтвердил, что `zlib1g` в Bookworm собирается без затронутого MiniZip, а установленный в образе PostgreSQL `libminizip1` версии `1.1-8+deb12u1` содержит исправление. Для установленной версии `libxml2` трекер Debian указывает CVE-2026-6653 как открытый для Bookworm. Для находки в `gosu` бюллетень Go ограничивает проблему возобновлением TLS-сессий, применимость к запуску PostgreSQL требует проверки. [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853), [CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653), [GO-2026-4337](https://pkg.go.dev/vuln/GO-2026-4337).
 
 #### FND-05 — Frontend Foundation
 
@@ -1779,7 +1787,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 | ID | Задачи/этап | Гипотеза | Условие успеха | Status |
 | --- | --- | --- | --- | --- |
 | SPK-01 | FND-02 | Stack Compatibility | Совместимые версии, минимальные сборки, lockfile policy. | PASSED |
-| SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PLANNED |
+| SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PASSED |
 | SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PLANNED |
 | SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PLANNED |
 | SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PLANNED |

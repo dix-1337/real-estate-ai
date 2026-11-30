@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 5/87 DONE; SPK: 3/14 PASSED.
-- Active task: FND-06 — IN_REVIEW, локальные критерии выполнены. Основа — принятые и слитые в main FND-03, FND-04 и FND-05.
+- Milestones: 0/6; A stages: 0/11; A tasks: 6/87 DONE после merge FND-06; SPK: 3/14 PASSED.
+- Active task: FND-06 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -196,7 +196,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-06 — API & Same-origin Integration
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-03, FND-04, FND-05  
 **Design Prerequisites:** OD-01; SPK-05; выбрать механизм local same-origin.
 
@@ -216,7 +216,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - `npm --prefix tools/openapi ci --no-audit --no-fund` и команды `run generate` / `run check` с адресом `/openapi.json` прошли. Повторная генерация из Compose сохранила SHA-256 файла. `run check` с изменённым enum вернула ожидаемый код 1 и сохранила файл. Подключение CI предусмотрено FND-09.
 - `npm run lint`, `npm run typecheck`, `npm test` (7 passed) и `npm run test:e2e` (3 passed на Compose и 3 passed на Next.js dev с FastAPI в Docker) прошли. E2E использовал Chromium Headless Shell 159.0.8154.6 и подтвердил SSR без JavaScript, реальный браузерный запрос на том же origin, индикацию загрузки, безопасную ошибку и повтор. `./.venv/Scripts/python.exe -m pytest -q --tb=short` в backend — 5 passed, включая PostgreSQL integration.
 
-Функциональные AC подтверждены. Приёмка владельца и merge ожидаются.
+Функциональные AC подтверждены. Владелец принял FND-06 2026-12-01. После приёмки обновлён ROADMAP, результаты относятся к указанной проверенной ревизии. Статус DONE вступает в силу после merge владельцем.
 
 #### FND-07 — Object Storage Foundation
 

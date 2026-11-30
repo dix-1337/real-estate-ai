@@ -33,10 +33,10 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 3/87 DONE; SPK: 2/14 PASSED.
-- Active task: FND-04 — Database & Migrations (BLOCKED, разбор находок Trivy уровня Critical/High).
-- Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B). SPK-01 и SPK-02 пройдены, стартовые версии и рецепт образа PostgreSQL согласованы.
-- Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
+- Milestones: 0/6; A stages: 0/11; A tasks: 5/87 DONE после merge FND-04; SPK: 2/14 PASSED.
+- Active task: FND-04 — принята владельцем при выполнении обновлённых критериев. FND-05 в статусе DONE.
+- Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
+- Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
 
@@ -83,7 +83,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 5. Phase A — Implementation Plan
 
-FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в статусе DONE, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Стартовые версии foundation зафиксированы в SPK-01.
+FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в статусе DONE, FND-05 в статусе DONE. FND-04 переходит в DONE после merge. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Стартовые версии foundation зафиксированы в SPK-01.
 
 
 ### A01 — Foundation & Compatibility
@@ -146,7 +146,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 #### FND-04 — Database & Migrations
 
-**Stage:** A01 · **Type:** INFRA · **Status:** BLOCKED\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-02, FND-03  
 **Design Prerequisites:** OD-01/08; SPK-02; согласовать image.
 
@@ -166,13 +166,15 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 - `docker compose --env-file .env.example -p <test-project> build` и `up --build --wait` прошли на чистом томе. Alembic завершился с кодом 0, HTTP readiness вернул 200. После `restart postgres`, `up -d --force-recreate --wait postgres` и `run --rm --no-deps migrate` сохранились запись 42 и ревизия `0001`. При неверном пароле Alembic завершился с кодом 1, backend остался в состоянии Created, синтетическое значение отсутствовало в логах. БД публиковалась на loopback. Временные Compose-проекты и их тома удалены.
 - В гибридном запуске `uv run --locked --env-file ../.env.example python -m alembic current` с адресом тестового Compose подтвердил `0001 (head)`. Локальный Uvicorn с `SelectorEventLoop` вернул HTTP 200 на readiness. `alembic upgrade head --sql` сформировал транзакционную миграцию. Временная генерация ревизии из шаблона создала валидный Python-файл.
 
-**Блокер §9.4.** Trivy 0.76.2 (`image --scanners vuln,secret --input` для локальных архивов образов) сообщил о 5 Critical и 178 High в PostgreSQL (`af515038250c`) и 2 Critical и 49 High в backend (`afa24ff6ddb8`). В сохранённом образе FND-03 (`1afc90799e9b`) набор Critical/High backend совпал по пакету, версии и ID. В PostgreSQL среди Critical есть находка по Go stdlib, встроенной в `gosu`, и находки по системным библиотекам Debian. Применимость находок к конфигурации проекта и план исправления требуют отдельного разбора. Trivy не обнаружил секреты в обоих образах и снимке исходников ревизии `cea35e5`. До приёмки нужны разбор и устранение применимых блокирующих находок, независимое ревью транзакций/конкурентности и ревью владельца.
+**Повторная проверка после объединения с main `8c7ee09` (2026-12-01).** Файлы frontend совпадают с main. С ранее собранными образами и временным Compose-проектом на чистом томе прошли `docker compose config --quiet` и `up --no-build --pull never --wait`. Frontend вернул HTTP 200, backend — ready, PostgreSQL — ревизию Alembic `0001`. Временные ресурсы удалены. SPK-02 и Trivy не повторялись. Независимое ревью транзакций и конкурентности не проводилось и по решению владельца перенесено на FND-10. Владелец принял FND-04 при выполнении обновлённых критериев. DONE вступает в силу после merge.
+
+**Известный технический долг для QLT-04.** Trivy 0.76.2 (`image --scanners vuln,secret --input` для локальных архивов образов) сообщил о 5 Critical и 178 High в PostgreSQL (`af515038250c`) и 2 Critical и 49 High в backend (`afa24ff6ddb8`). В сохранённом образе FND-03 (`1afc90799e9b`) набор Critical/High backend совпал по пакету, версии и ID. В PostgreSQL среди Critical есть находка по Go stdlib, встроенной в `gosu`, и находки по системным библиотекам Debian. Применимость находок к конфигурации проекта и план исправления требуют отдельного разбора. Trivy не обнаружил секреты в обоих образах и снимке исходников ревизии `cea35e5`. Локальные JSON и диагностическая сводка сохранены в игнорируемом каталоге `test-results/fnd04-trivy/`. До устранения применимых блокирующих рисков использовать изолированное локальное окружение и синтетические данные.
 
 При первичном разборе CVE-2023-45853 Debian подтвердил, что `zlib1g` в Bookworm собирается без затронутого MiniZip, а установленный в образе PostgreSQL `libminizip1` версии `1.1-8+deb12u1` содержит исправление. Для установленной версии `libxml2` трекер Debian указывает CVE-2026-6653 как открытый для Bookworm. Для находки в `gosu` бюллетень Go ограничивает проблему возобновлением TLS-сессий, применимость к запуску PostgreSQL требует проверки. [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853), [CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653), [GO-2026-4337](https://pkg.go.dev/vuln/GO-2026-4337).
 
 #### FND-05 — Frontend Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE\
 **Dependencies:** FND-01, FND-02  
 **Design Prerequisites:** Стартовые версии; OD-01/11 в базовой части.
 
@@ -186,7 +188,11 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 **Verification:** Build, lint, typecheck, component tests.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-01):** реализация `d48a82d` от `main` `633d9a5`, Windows 11 / PowerShell, Docker Engine 29.7.2 (Linux amd64), Compose 5.4.0, Node.js 24.22.3 и npm 11.19.1. Использованы версии SPK-01 и дополнительно согласованные `@tanstack/react-query` 5.108.4, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2 и `jsdom` 31.0.1. `npm ci` прошёл с неизменным lockfile и 0 находок npm audit. `npm run lint`, `npm run typecheck`, `npm test` (1 passed) и `npm run build` прошли. Next.js предварительно отрендерил `/`.
+
+`docker compose --env-file .env.example -p real-estate-fnd05-smoke up --build -d --wait --wait-timeout 60` с портами 38051/38052 на loopback собрал и запустил оба сервиса. Оба healthcheck прошли, готовность backend вернула HTTP 200, frontend работал с UID 1000. Smoke в Chromium 158.0.8127.38 через Playwright 1.65.1 подтвердил HTTP 200, `lang=ru`, смену числа колонок, отсутствие горизонтального переполнения и переход к основному содержимому с клавиатуры на ширинах 320/768/1280 px. Временный Compose-проект остановлен и удалён.
+
+Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального архива) выявил блокирующие находки в первом образе на Bookworm. В итоговом образе `sha256:ee1eac8850f6b4a1cd61a8ff102fa3fd226adf9036c3b33d985749616d9d3583` на Alpine 3.24.4 с Node.js 24.22.3 и без npm в runtime зафиксированы 0 Critical/High, 7 Medium, 4 Low и 0 секретов. Medium относятся к системным OpenSSL/zlib. Node.js не загружает эти системные библиотеки, текущий HTTP-маршрут не выполняет CMS, QUIC, AES-GCM-SIV или обработку архивов. `trivy fs --scanners secret` по снимку исходников реализации не выявил секретов. Индивидуальные критерии выполнены. Владелец принял FND-05 2026-12-01. После проверенной реализации изменены только статус и Evidence в ROADMAP. Статус DONE вступает в силу после merge.
 
 #### FND-06 — API & Same-origin Integration
 
@@ -272,7 +278,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 
 **Traceability:** NFR: NFR-PERF-05, NFR-REL-05; AC: AC-24, AC-25; ADR: ADR-06, ADR-07, ADR-107, ADR-11, ADR-34, ADR-35, ADR-36, ADR-45, ADR-67, ADR-96.
 
-**Acceptance Criteria:** Все шесть spikes пройдены, запуск и восстановление проверены, ресурсы измерены, концептуальная модель принята, SG-A01 выполнен.
+**Acceptance Criteria:** Все шесть spikes пройдены, запуск и восстановление проверены, ресурсы измерены, концептуальная модель принята, выполнено отложенное независимое ревью транзакций и конкурентности FND-04, SG-A01 выполнен.
 
 **Verification:** SPK-06, clean clone, restore, CI, review.
 
@@ -1553,7 +1559,7 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 **Dependencies:** QLT-01, QLT-02, QLT-03, IDN-08, AIC-11, SG-A09  
 **Design Prerequisites:** OD-04/10; изолированное разрешённое окружение.
 
-**Goal / Scope:** RBAC/resource/CSRF/XSS/SQLi/SSRF/session/replay/rate/file/secrets, safe logs/audit, AI injection, deletion; OWASP ZAP, применимый ASVS, dependency/container/secret scans.
+**Goal / Scope:** RBAC/resource/CSRF/XSS/SQLi/SSRF/session/replay/rate/file/secrets, safe logs/audit, AI injection, deletion; OWASP ZAP, применимый ASVS, dependency/container/secret scans. Системно разобрать и устранить применимые блокирующие сторонние уязвимости, включая технический долг FND-04.
 
 **Out of Scope:** Без атак на чужие сервисы; HTTPS/TOTP настоящих Admin и public isolation в B.
 
@@ -2223,7 +2229,7 @@ Test-aware development, выборочное TDD критических прав
 | Chromium E2E | Затронутые | Smoke | Полные |
 | Firefox/WebKit/mobile/manual UX | По необходимости | Review/по необходимости | Да |
 | Dependency/secret scans | По необходимости | Да | Да |
-| Trivy | При изменениях образов | При изменениях образов | Да |
+| Trivy | По явному критерию задачи или конкретному риску | По явному критерию задачи или конкретному риску | Да |
 | ZAP/security/reliability/restore | По риску | По необходимости | Да |
 | k6 / browser / real latency | По необходимости | Не обязательно | Да |
 | Real AI / real integrations | Разрешённые контролируемые прогоны | Нет платных прогонов | Да |
@@ -2242,7 +2248,9 @@ Reliability: отказ LLM/embedding/Email/Telegram/S3/DB, interrupted SSE, rol
 
 ### 9.4. Defects and release policy
 
-Critical/High блокируют, Medium после оценки и только если не нарушает Must, Low допустим при соблюдении Must. Любое нарушение обязательного требования блокирует выпуск вне зависимости от категории. Документировать все известные дефекты, repro, affected IDs, fix, regression, review; существенный дефект получает следующий стабильный ID (например QLT-10), не резервировать заранее. После регрессии соответствующая веха недействительна до повторной проверки. Все пять уровней готовности PROJECT §9 сохранены (M4 Feature Complete, M5 Functionally/Quality Verified, M6 Local Deployment/Portfolio Ready). 
+До M4 Feature Complete приоритет — функциональность MVP. При промежуточной приёмке severity сторонней CVE в отчёте сканера сама по себе задачу не блокирует. Известные находки фиксируются как технический долг для системного разбора в QLT-04. В обычных задачах выполняются обязательные проверки и проверки по конкретному риску. Необязательные сканирования, повторные исследования и глубокий разбор сторонних CVE откладываются. Подтверждённые существенные риски для текущего окружения, дефекты собственного кода, нарушения прав доступа, утечки и риски потери данных устраняются немедленно. До устранения применимых блокирующих рисков используется изолированное локальное окружение и синтетические данные.
+
+При итоговой приёмке безопасности и выпуске Critical/High блокируют, Medium после оценки и только если не нарушает Must, Low допустим при соблюдении Must. Любое нарушение обязательного требования блокирует выпуск вне зависимости от категории. Документировать все известные дефекты, repro, affected IDs, fix, regression, review; существенный дефект получает следующий стабильный ID (например QLT-10), не резервировать заранее. После регрессии соответствующая веха недействительна до повторной проверки. Все пять уровней готовности PROJECT §9 сохранены (M4 Feature Complete, M5 Functionally/Quality Verified, M6 Local Deployment/Portfolio Ready).
 
 ### 9.5. Git and Codex workflow
 

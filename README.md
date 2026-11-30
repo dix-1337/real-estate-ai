@@ -6,8 +6,9 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-The FastAPI backend and PostgreSQL with PostGIS and pgvector run locally in
-Docker Compose. The frontend and application features are planned.
+FastAPI, Next.js, and PostgreSQL with PostGIS and pgvector run locally in
+Docker Compose. The frontend serves a Russian-language starter page while the
+catalog is under development.
 
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
@@ -15,7 +16,7 @@ Docker Compose. The frontend and application features are planned.
 - [Contributor instructions](AGENTS.md) define the development and review workflow.
 - [Changelog](CHANGELOG.md) records significant changes.
 
-## Run the backend
+## Run locally
 
 With Docker Compose available, run from the repository root:
 
@@ -24,9 +25,9 @@ docker compose up --build --wait
 ```
 
 Compose runs Alembic after PostgreSQL starts, then starts the backend once the
-migration succeeds. Open [OpenAPI](http://127.0.0.1:8000/docs) or check
+migration succeeds. Open the [frontend](http://127.0.0.1:3000/) or [OpenAPI](http://127.0.0.1:8000/docs) or check
 `/api/v1/health/live` and `/api/v1/health/ready`. Readiness tracks the
-application lifecycle. PostgreSQL and the backend publish their ports only
+application lifecycle. The services publish their ports only
 on loopback. Copy `.env.example` to `.env` to override the ports, log level,
 or local development credentials. PostgreSQL uses those credentials when it
 initializes an empty volume. Stop the stack with `docker compose down` to
@@ -44,6 +45,22 @@ uv run --locked --env-file ../.env.example uvicorn --app-dir src --factory real_
   --loop real_estate_ai.infrastructure.database:database_loop_factory `
   --host 127.0.0.1 --no-access-log --no-proxy-headers --no-server-header
 ```
+
+### Frontend checks
+
+Use Node.js 24.22.3 and npm 11.19.1 from the `frontend` directory.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Run `npm run dev` for the frontend development server on port 3000.
+
+### Backend checks
 
 Use Python 3.14.10 and uv 0.13.10 for local checks. The integration tests use
 the database image built by Compose and start separate disposable PostgreSQL

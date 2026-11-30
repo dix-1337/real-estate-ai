@@ -6,7 +6,8 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-The FastAPI backend foundation runs locally in Docker Compose. The database, frontend, and application features will be added in later tasks.
+The FastAPI backend and PostgreSQL with PostGIS and pgvector run locally in
+Docker Compose. The frontend and application features are planned.
 
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
@@ -22,15 +23,33 @@ With Docker Compose available, run from the repository root:
 docker compose up --build --wait
 ```
 
-Open [OpenAPI](http://127.0.0.1:8000/docs) or check
+Compose runs Alembic after PostgreSQL starts, then starts the backend once the
+migration succeeds. Open [OpenAPI](http://127.0.0.1:8000/docs) or check
 `/api/v1/health/live` and `/api/v1/health/ready`. Readiness tracks the
-application lifecycle. The service binds to loopback by default. To override
-the host port or application log level, copy `.env.example` to `.env` and
-adjust the values. Stop the local stack with `docker compose down`.
+application lifecycle. PostgreSQL and the backend publish their ports only
+on loopback. Copy `.env.example` to `.env` to override the ports, log level,
+or local development credentials. PostgreSQL uses those credentials when it
+initializes an empty volume. Stop the stack with `docker compose down` to
+retain the database volume.
 
-To run the checks outside Docker, use Python 3.14.10 and uv 0.13.10:
+For hybrid development, start only PostgreSQL with
+`docker compose up -d --build --wait postgres`, then run these PowerShell
+commands from the repository root. Use `../.env` if you configured overrides.
+
+```powershell
+cd backend
+uv sync --locked
+uv run --locked --env-file ../.env.example python -m alembic upgrade head
+$env:PYTHONPATH = "src"
+uv run --locked --env-file ../.env.example python -m real_estate_ai.main
+```
+
+Use Python 3.14.10 and uv 0.13.10 for local checks. The integration tests use
+the database image built by Compose and start separate disposable PostgreSQL
+containers on dynamically assigned loopback ports.
 
 ```sh
+docker compose build postgres
 cd backend
 uv sync --locked
 uv run --locked ruff check

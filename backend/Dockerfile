@@ -7,6 +7,8 @@ ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PYTHONUNBUFFERED=1 PYTHONPATH=/a
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-cache
 COPY src ./src
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 USER 10001:10001
 EXPOSE 8000

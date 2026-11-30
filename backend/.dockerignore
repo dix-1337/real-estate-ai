@@ -3,5 +3,9 @@
 !pyproject.toml
 !uv.lock
 !.python-version
+!alembic.ini
+!migrations/
+!migrations/**/*.py
+!migrations/script.py.mako
 !src/
 !src/**/*.py

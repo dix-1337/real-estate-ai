@@ -10,9 +10,11 @@ import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.exceptions import HTTPException
 
 from real_estate_ai.config import Settings
+from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -30,15 +32,19 @@ class Health(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = create_database_engine(app.state.settings)
+    app.state.db_sessions = async_sessionmaker(engine, expire_on_commit=False)
     app.state.ready = True
     try:
         yield
     finally:
         app.state.ready = False
+        await engine.dispose()
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Real Estate AI", version="0.1.0", lifespan=lifespan)
+    app.state.settings = Settings.from_environment() if settings is None else settings
     app.state.ready = False
 
     @app.middleware("http")
@@ -111,9 +117,10 @@ def main() -> None:
     settings = Settings.from_environment()
     logging.basicConfig(level=settings.log_level, format="%(message)s")
     uvicorn.run(
-        create_app(),
+        create_app(settings),
         host="0.0.0.0",
         port=8000,
+        loop="real_estate_ai.infrastructure.database:database_loop_factory",
         access_log=False,
         proxy_headers=False,
         server_header=False,

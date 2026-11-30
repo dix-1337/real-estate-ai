@@ -1,0 +1,46 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+.envrc
+.netrc
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Local tools and dependencies
+.idea/
+.vscode/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.next/
+dist/
+build/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Local runtime data and generated output
+volumes/
+backups/
+dumps/
+private/
+model-weights/
+*.dump
+*.sql.gz
+*.safetensors
+*.gguf
+*.log
+.coverage
+coverage/
+htmlcov/
+test-results/
+playwright-report/

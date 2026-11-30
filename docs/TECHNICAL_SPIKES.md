@@ -3,7 +3,7 @@
 ## SPK-01 — Stack Compatibility
 
 Дата проверки — 2026-12-01. Задача — FND-02. База эксперимента — `d4db5cb`.
-Матрица предложена для согласования владельцем в части версий OD-01.
+Владелец принял FND-02 и согласовал матрицу стартовых версий и правила pinning 2026-12-01. Остальные части OD-01 остаются открытыми.
 
 **Гипотеза.** Утверждённый стек собирается и выполняет минимальные сценарии
 на Windows с Linux-контейнером PostgreSQL. Установки воспроизводятся по
@@ -20,7 +20,7 @@ Windows 11 Home x64 (10.0.26300), WSL 2.6.3, Docker Desktop
 Проверенные runtime установлены в каталог эксперимента. ZIP Node сверён
 с SHA-256 из официального `SHASUMS256.txt`.
 
-| Слой | Предлагаемые версии | Официальные источники |
+| Слой | Согласованные версии | Официальные источники |
 | --- | --- | --- |
 | Python | CPython 3.14.10, uv 0.13.10 | [Жизненный цикл CPython](https://devguide.python.org/versions/), [CPython 3.14.10](https://www.python.org/downloads/release/python-31410/), [uv lock и sync](https://docs.astral.sh/uv/concepts/projects/sync/) |
 | Backend | FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.55.0 | [Политика версий FastAPI](https://fastapi.tiangolo.com/deployment/versions/), [Pydantic](https://docs.pydantic.dev/latest/install/), [Uvicorn](https://www.uvicorn.org/settings/) |

@@ -5,8 +5,9 @@ Compose запускает SeaweedFS 4.56 в режиме `weed mini` и соз�
 Backend обращается к S3 через отдельную сеть Compose. Учётная запись backend
 ограничена чтением, записью и листингом одного бакета. На хосте доступен
 только S3 по loopback. Admin UI, WebDAV и API управления IAM отключены.
-Остаточный служебный Admin HTTP/gRPC слушает loopback контейнера, а порты
-filer/master/volume доступны только внутри сети хранилища.
+Все интерфейсы `weed mini` слушают loopback контейнера, включая HTTP и gRPC
+Filer, Master и Volume. В сеть Compose передаётся только S3 через TCP-реле
+на порту 8333. Подпись S3 проверяет SeaweedFS.
 
 Для гибридного режима запустите `docker compose up -d --wait object-storage`.
 Backend использует порт `REA_S3_PORT` на `127.0.0.1`, если не указан

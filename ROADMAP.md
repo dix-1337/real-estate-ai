@@ -236,6 +236,8 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Evidence:** 2026-12-01, `e326f34`. [SPK-04](docs/TECHNICAL_SPIKES.md#spk-04--s3-compatibility) подтвердил S3 операции, ограничения доступа, отсутствие объекта после прерванного PUT, сохранность после пересоздания контейнера и восстановление из архива в пустой том. `uv sync --locked`, Ruff и backend pytest (5 passed) прошли. Полный Compose build и чистый запуск прошли, включая S3 smoke из backend. OpenAPI drift check и Playwright (3 passed) прошли. Независимое ревью доступа и приёмка владельца ожидаются.
 
+Исправление P2 по независимому ревью: `weed mini` слушает loopback контейнера, в сеть backend передаётся только S3. В изолированном проекте `rea-fnd07-filer` команда `docker compose up -d --wait --no-build backend` прошла. Из backend TCP-подключения к HTTP/gRPC Filer, Master, Volume и Admin отклонены, S3 CRUD и анонимный GET (403) подтверждены. Через loopback хоста прошли четыре параллельные загрузки, скачивания и удаления. Ожидается подтверждение исправления P2.
+
 #### FND-08 — Durable Queue & Worker
 
 **Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  

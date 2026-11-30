@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 6/87 DONE после merge FND-06; SPK: 3/14 PASSED.
-- Active task: FND-06 — принята владельцем, ожидает merge. После merge активных задач нет.
+- Milestones: 0/6; A stages: 0/11; A tasks: 7/87 DONE после merge FND-07; SPK: 4/14 PASSED.
+- Active task: FND-07 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -220,7 +220,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-07 — Object Storage Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-02, FND-03, FND-04  
 **Design Prerequisites:** OD-01/07/08; SPK-04; согласовать S3-сервис.
 
@@ -234,7 +234,9 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-04, integration, failure/recovery.
 
-**Evidence:** — (не выполнено).
+**Evidence:** 2026-12-01, `e326f34`. [SPK-04](docs/TECHNICAL_SPIKES.md#spk-04--s3-compatibility) подтвердил S3 операции, ограничения доступа, отсутствие объекта после прерванного PUT, сохранность после пересоздания контейнера и восстановление из архива в пустой том. `uv sync --locked`, Ruff и backend pytest (5 passed) прошли. Полный Compose build и чистый запуск прошли, включая S3 smoke из backend. OpenAPI drift check и Playwright (3 passed) прошли.
+
+Исправление P2 в `3e9b88d` по независимому ревью: `weed mini` слушает loopback контейнера, в сеть backend передаётся только S3. В изолированном проекте `rea-fnd07-filer` команда `docker compose up -d --wait --no-build backend` прошла. Из backend TCP-подключения к HTTP/gRPC Filer, Master, Volume и Admin отклонены, S3 CRUD и анонимный GET (403) подтверждены. Через loopback хоста прошли четыре параллельные загрузки, скачивания и удаления. Владелец подтвердил прохождение независимого ревью, закрытие P2 и приёмку FND-07 2026-12-01.
 
 #### FND-08 — Durable Queue & Worker
 
@@ -1801,7 +1803,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 | SPK-01 | FND-02 | Stack Compatibility | Совместимые версии, минимальные сборки, lockfile policy. | PASSED |
 | SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PASSED |
 | SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PLANNED |
-| SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PLANNED |
+| SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PASSED |
 | SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PASSED |
 | SPK-06 | FND-10; RAG-01/RAG-02; A07 | Local Resource Consumption | CPU/RAM/disk, profiles, repeat A07–08; измерить без загрузки модели в каждый процесс. | PLANNED |
 | SPK-07 | IDN-02; AIC-04 | Sessions, Cookies, CSRF & Next SSR | Real HTTP cookie forwarding/Origin/CSRF/logout/revoke/cache isolation; SSE повтор в A07. | PLANNED |

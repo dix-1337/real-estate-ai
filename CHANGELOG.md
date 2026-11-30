@@ -13,3 +13,5 @@
   shared UI and query provider, component testing, and a local Compose service.
 - Same-origin API routing, OpenAPI-generated TypeScript types with a drift
   check, and API readiness feedback in the frontend.
+- Private local S3 storage with SeaweedFS, a boto3 adapter, and a verified
+  backup and restore procedure.

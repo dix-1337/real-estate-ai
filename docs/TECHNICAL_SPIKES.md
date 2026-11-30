@@ -156,3 +156,32 @@ rewrite определяется при сборке, поэтому Compose и�
 Проверки сессий, CSRF и SSE относятся к SPK-07 и SPK-10. Актуальность
 генерируемых типов проверяется локальной командой FND-06. Подключение CI
 предусмотрено FND-09.
+
+## SPK-04 — S3 Compatibility
+
+**Дата:** 2026-12-01. **Результат:** PASSED. Проверенная ревизия `e326f34`.
+Windows 11, PowerShell, Docker Engine 29.7.2, Compose 5.4.0, Linux amd64,
+CPython 3.14.10, uv 0.13.10. Использовались два отдельных Compose-проекта
+с синтетическими объектами и один проект для smoke полного стека.
+
+Владелец согласовал SeaweedFS 4.56 (`weed mini`) и boto3 1.44.15
+для локального хранения в рамках OD-01/08. Применимая часть OD-07 для FND-07
+ограничена закрытым хранением. Правила форматов, quarantine и публикации
+остаются предметом соответствующих задач.
+
+| Команда или проверка | Фактический результат |
+| --- | --- |
+| `uv run --project backend --locked python backend/scripts/verify_storage.py seed` | PUT, GET и HEAD подтвердили содержимое и метаданные объекта 5 632 000 байт. Анонимный GET и CreateBucket с ключом приложения получили 403. Прерванный PUT отсутствовал при HEAD. |
+| `docker port`, `netstat -lnt`, `docker network inspect` | Только S3 опубликован на loopback хоста. Admin HTTP/gRPC слушали loopback контейнера. В сети хранения находились backend и SeaweedFS. |
+| `docker compose stop object-storage`, `verify_storage.py outage` | Адаптер вернул ошибку хранилища при отключении S3. |
+| Холодный `tar` тома и `up -d --force-recreate --wait object-storage`, затем `verify_storage.py restart` | Содержимое и метаданные совпали. Прерванный PUT отсутствовал, запрет анонимного доступа сохранился. |
+| Распаковка в свежий том, `up -d --wait object-storage`, затем `verify_storage.py restore` | Содержимое и метаданные совпали. Анонимный GET получил 403. Повторный DELETE завершился успешно, HEAD подтвердил отсутствие объекта. |
+| `docker compose --env-file .env.example -p rea-fnd07-smoke up --build --wait`, затем чистый запуск `up --wait --no-build` | Стек собрался и поднялся, Alembic завершился с кодом 0. Same-origin readiness вернул 200, backend из контейнера загрузил, скачал и удалил тестовый объект через внутреннюю сеть. |
+| `uv sync --locked`, `uv run --locked ruff check`, `uv run --locked ruff format --check`, `uv run --locked pytest` | Lockfile и Ruff прошли, pytest — 5 passed, включая PostgreSQL. |
+| `npm --prefix tools/openapi run check -- http://127.0.0.1:18007/openapi.json`, `npm run test:e2e` | OpenAPI-типы актуальны, Playwright — 3 passed на origin порта 13007. |
+
+Первый restore остановился на проверке пустого тома: Docker скопировал
+файлы из образа. Параметр `nocopy: true` устранил это поведение. При
+промежуточном пересоздании backend прокси Next.js кратковременно вернул 500.
+Чистый запуск и последующие E2E прошли. Команды для повторения SPK-04
+приведены в [локальной инструкции](DEPLOYMENT.md#резервное-копирование-и-восстановление).

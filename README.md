@@ -6,7 +6,7 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-FastAPI, Next.js, and PostgreSQL with PostGIS and pgvector run locally in
+FastAPI, Next.js, PostgreSQL with PostGIS and pgvector, and SeaweedFS run locally in
 Docker Compose. The frontend serves a Russian-language starter page while the
 catalog is under development.
 
@@ -34,10 +34,11 @@ on the backend development port. The services publish their ports only on
 loopback. Copy `.env.example` to `.env` to override the ports, log level,
 or local development credentials. PostgreSQL uses those credentials when it
 initializes an empty volume. Stop the stack with `docker compose down` to
-retain the database volume.
+retain the database and object storage volumes. See the [local storage guide](docs/DEPLOYMENT.md)
+for S3 configuration, backup, and restore.
 
-For hybrid development, start only PostgreSQL with
-`docker compose up -d --build --wait postgres`, then run these PowerShell
+For hybrid development, start the data services with
+`docker compose up -d --build --wait postgres object-storage`, then run these PowerShell
 commands from the repository root. Use `../.env` if you configured overrides.
 
 ```powershell

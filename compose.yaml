@@ -3,6 +3,43 @@ x-backend-image: &backend-image
   build: ./backend
 
 services:
+  object-storage:
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for credential in "$$REA_S3_ACCESS_KEY" "$$REA_S3_SECRET_KEY"; do
+          case "$$credential" in
+            ''|*[!a-zA-Z0-9_-]*) echo 'Invalid local S3 credentials' >&2; exit 1 ;;
+          esac
+        done
+        unset credential
+        umask 077
+        printf '{"identities":[{"name":"backend","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:rea-objects","Write:rea-objects","List:rea-objects"]}]}' \
+          "$$REA_S3_ACCESS_KEY" "$$REA_S3_SECRET_KEY" >/tmp/s3.json
+        exec weed mini -dir=/data -bucket=rea-objects -s3.config=/tmp/s3.json \
+          -s3.autoCreateBucket=false -s3.iam=false -webdav=false \
+          -s3.port.iceberg=0 -s3.port.lance=0 -admin.ui=false \
+          -admin.allowInsecureBind=false -admin.port.legacy=0 -master.telemetry=false
+    ports:
+      - "127.0.0.1:${REA_S3_PORT:-8333}:8333"
+    environment:
+      REA_S3_ACCESS_KEY: ${REA_S3_ACCESS_KEY:-rea_dev}
+      REA_S3_SECRET_KEY: ${REA_S3_SECRET_KEY:-rea_dev_only}
+    volumes:
+      - type: volume
+        source: objectdata
+        target: /data
+        volume:
+          nocopy: true
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    stop_grace_period: 30s
+
   postgres:
     image: real-estate-ai-postgres:17.12
     build: ./infrastructure/postgres
@@ -52,12 +89,18 @@ services:
 
   backend:
     <<: *backend-image
+    networks: [default, storage]
     ports:
       - "127.0.0.1:${REA_BACKEND_PORT:-8000}:8000"
     environment:
       <<: *db-environment
       REA_BACKEND_LOG_LEVEL: ${REA_BACKEND_LOG_LEVEL:-INFO}
+      REA_S3_ENDPOINT: http://object-storage:8333
+      REA_S3_ACCESS_KEY: ${REA_S3_ACCESS_KEY:-rea_dev}
+      REA_S3_SECRET_KEY: ${REA_S3_SECRET_KEY:-rea_dev_only}
     depends_on:
+      object-storage:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -73,3 +116,7 @@ services:
 
 volumes:
   pgdata:
+  objectdata:
+
+networks:
+  storage:

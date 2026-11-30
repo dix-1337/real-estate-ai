@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from http import HTTPStatus
 from typing import Literal
 from uuid import uuid4
@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
+from real_estate_ai.infrastructure.storage import S3Storage
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -34,9 +35,11 @@ class Health(BaseModel):
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_database_engine(app.state.settings)
     app.state.db_sessions = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.ready = True
     try:
-        yield
+        with closing(S3Storage(app.state.settings)) as storage:
+            app.state.storage = storage
+            app.state.ready = True
+            yield
     finally:
         app.state.ready = False
         await engine.dispose()
@@ -116,6 +119,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 def main() -> None:
     settings = Settings.from_environment()
     logging.basicConfig(level=settings.log_level, format="%(message)s")
+    logging.getLogger("botocore").setLevel(logging.WARNING)
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
     uvicorn.run(
         create_app(settings),
         host="0.0.0.0",

@@ -2,7 +2,7 @@
 
 **Версия:** 1.0  
 **Дата:** 2026-11-30  
-**Статус:** план реализации консолидирован после согласования RD-01–82. FND-01 на локальной приёмке.  
+**Статус:** план реализации консолидирован после согласования RD-01–82. Bootstrap принят владельцем.\
 **Основание:** `PROJECT.md` v1.1 и `ARCHITECTURE.md` v1.0 от 2026-11-30, согласованные этапы 1–8 планирования.  
 **Аудитория:** владелец проекта, Codex и разработчики.  
 **Объём:** 87 задач A01–A11, 14 Technical Spikes, 6 milestones, 11 Stage Gates A; B01–B05 — высокоуровневый отдельный план.
@@ -33,10 +33,10 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 0/87 DONE; SPK: 0/14 PASSED.
-- Active task: FND-01 — Repository Bootstrap (IN_REVIEW).
+- Milestones: 0/6; A stages: 0/11; A tasks: 1/87 DONE; SPK: 0/14 PASSED.
+- Active task: нет. Next: FND-02 — Stack Compatibility & Version Selection.
 - Остальные задачи PLANNED; все Stage Gates NOT_STARTED; требования PLANNED (исключительно B — DEFERRED_B). Результаты bootstrap приведены в Evidence FND-01.
-- Корневой AGENTS.md v1.0 подготовлен и согласован. Приватность GitHub-репозитория подтверждена владельцем. Версии, провайдеры, ресурсы, лицензия, бюджет и части OD остаются открытыми.
+- Корневой AGENTS.md v1.1 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии, провайдеры, ресурсы, лицензия, бюджет и части OD остаются открытыми.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
 
@@ -83,7 +83,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 5. Phase A — Implementation Plan
 
-FND-01 в статусе IN_REVIEW, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Сроки и конкретные версии не установлены.
+FND-01 в статусе DONE, остальные задачи PLANNED. Общие DoR/DoD и ограничения применяются к каждой задаче независимо от краткости описания. В Traceability указаны полные ID, включая обратные связи матриц; проектирование не является выполнением FR. Для проверок использовать source texts и полные альтернативы UC, а не сокращённые заголовки. Сроки и конкретные версии не установлены.
 
 
 ### A01 — Foundation & Compatibility
@@ -92,7 +92,7 @@ FND-01 в статусе IN_REVIEW, остальные задачи PLANNED. О�
 
 #### FND-01 — Repository Bootstrap
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW  
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE\
 **Dependencies:** —  
 **Design Prerequisites:** Согласованный ROADMAP и AGENTS; решение о приватном репозитории.
 
@@ -106,7 +106,7 @@ FND-01 в статусе IN_REVIEW, остальные задачи PLANNED. О�
 
 **Verification:** Review дерева, git status, проверка ignore и секретов.
 
-**Evidence (2026-12-01, Windows / PowerShell, Git 2.53.0.windows.1):** локальный bootstrap `main`. `git status --short --branch` и `git diff --cached --stat` подтвердили состав начального индекса (10 файлов). `git check-ignore -q --no-index` подтвердил 22 исключения и 7 разрешённых путей на синтетических примерах. `git check-attr eol` подтвердил LF для Markdown и shell, CRLF для CMD и BAT. Проверка содержимого индекса через `git grep --cached -I -l -i -E` по сигнатурам ключей и учётных данных совпадений не нашла. `git diff --check` и `git diff --cached --check` для шести новых bootstrap-файлов прошли. Полный `git diff --cached --check` указал на 233 строки с завершающими пробелами в исходных Markdown-спецификациях, включая разрывы строк Markdown. Повторная проверка с разовым параметром `-c core.whitespace=-blank-at-eol` прошла. Адрес `origin` проверен локально, приватность GitHub подтверждена владельцем. Сетевой доступ и ссылки на GitHub в этой сессии не проверялись. Локальная приёмка владельцем ожидается.
+**Evidence (2026-12-01, Windows / PowerShell, Git 2.53.0.windows.1):** локальный bootstrap `main`. `git status --short --branch` и `git diff --cached --stat` подтвердили состав начального индекса (10 файлов). `git check-ignore -q --no-index` подтвердил 22 исключения и 7 разрешённых путей на синтетических примерах. `git check-attr eol` подтвердил LF для Markdown и shell, CRLF для CMD и BAT. Проверка содержимого индекса через `git grep --cached -I -l -i -E` по сигнатурам ключей и учётных данных совпадений не нашла. `git diff --check` и `git diff --cached --check` для шести новых bootstrap-файлов прошли. Полный `git diff --cached --check` указал на 233 строки с завершающими пробелами в исходных Markdown-спецификациях, включая разрывы строк Markdown. Повторная проверка с разовым параметром `-c core.whitespace=-blank-at-eol` прошла. Проверенная ревизия bootstrap — `ca6243abdd659a52b0f6dd42c595e8ae3d769de5`. Владелец подтвердил приватность GitHub, принял bootstrap и разрешил первый push 2026-12-01. URL `origin` для получения и отправки сверены. `git ls-remote --symref origin` завершился с кодом 0 и не вернул ссылок перед первым push.
 
 #### FND-02 — Stack Compatibility & Version Selection
 

@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 8/87 DONE; SPK: 5/14 PASSED.
-- Active task: FND-09 — IN_REVIEW, CI и приёмка владельцем в PR.
+- Milestones: 0/6; A stages: 0/11; A tasks: 9/87 DONE после merge FND-09; SPK: 5/14 PASSED.
+- Active task: FND-09 — принята владельцем, ожидает успешный CI итоговой ревизии и merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -269,7 +269,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-09 — Testing & CI Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-03, FND-04, FND-05, FND-06, FND-07, FND-08  
 **Design Prerequisites:** OD-09, доступные возможности GitHub/private CI.
 
@@ -290,6 +290,8 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - `actionlint` прошёл. `pip-audit` проверил 53 зависимости, оба `npm audit` прошли. GitHub API подтвердил доступность Actions и ответ 403 для защиты веток и rulesets в приватном репозитории на текущем плане. Порядок приёмки и политика покрытия описаны в [TESTING.md](docs/TESTING.md).
 - Gitleaks на `e017032` проверил 26 коммитов и не нашёл секретов. Trivy 0.76.2 просканировал три образа. Сторонние находки (Critical / High), отложенные для QLT-04: PostgreSQL 5 / 169, backend 2 / 41, frontend 0 / 7.
 - [PR #8](https://github.com/dix-1337/real-estate-ai/pull/8). [Первый hosted CI](https://github.com/dix-1337/real-estate-ai/actions/runs/47113946725) прошёл сборку и тесты и загрузил XML покрытия. Очистка после сканирования Trivy вернула код 1 из-за файлов кэша, записанных от root. Исправление запускает Trivy с UID/GID раннера.
+- [Повторный hosted CI](https://github.com/dix-1337/real-estate-ai/actions/runs/47115043195) прошёл полностью на `8b03453`, включая очистку Trivy. [XML покрытия](https://github.com/dix-1337/real-estate-ai/actions/runs/47115043195/artifacts/15724976030) опубликован.
+- Владелец принял FND-09 2026-12-03. DONE вступает в силу после успешного CI итоговой ревизии PR и merge владельцем.
 
 #### FND-10 — Foundation Acceptance
 

@@ -19,6 +19,8 @@
   automatic stalled-job recovery, and a local Mailpit SMTP smoke check.
 - GitHub Actions checks for lint, types, tests, branch coverage, Compose build,
   OpenAPI drift, Chromium smoke, and security scans.
+- Identity detailed design covering accounts, sessions, access rules, security
+  email, privacy, and the planned verification scenarios.
 
 ### Changed
 

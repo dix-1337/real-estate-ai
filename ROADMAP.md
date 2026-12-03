@@ -33,9 +33,9 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 9/87 DONE; SPK: 6/14 PASSED.
-- Active task: FND-10 — IN_REVIEW. Требуются независимое ревью FND-04, согласование концептуальной модели и применимых частей OD, CI ревизии FND-10 и приёмка владельца.
-- Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
+- После успешного CI итоговой ревизии FND-10 и merge владельцем: Milestones 1/6 (M1); A stages 1/11 (SG-A01); A tasks 10/87 DONE; SPK 6/14 PASSED.
+- Active task: FND-10 — принята владельцем, ожидает успешный CI итоговой ревизии и merge. После merge активных задач нет.
+- Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
@@ -74,7 +74,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 | Веха | Условие | Результат |
 | --- | --- | --- |
-| M1 Technical Foundation Ready | SG-A01 | Проверенная техническая основа |
+| M1 Technical Foundation Ready | SG-A01 | Проверенная техническая основа. Достигнута после успешного CI итоговой ревизии FND-10 и merge. |
 | M2 Core Real Estate Platform Ready | SG-A06 | Самостоятельная платформа без AI |
 | M3 AI Functional Prototype Ready | SG-A08 | Fake AI + реальные бизнес-сервисы и retrieval |
 | M4 Feature Complete | SG-A09 | Все Must функции фазы A реализованы, включая полное удаление аккаунта |
@@ -167,6 +167,8 @@ FND-01 в статусе DONE, FND-02 в статусе DONE, FND-03 в стат
 - В гибридном запуске `uv run --locked --env-file ../.env.example python -m alembic current` с адресом тестового Compose подтвердил `0001 (head)`. Локальный Uvicorn с `SelectorEventLoop` вернул HTTP 200 на readiness. `alembic upgrade head --sql` сформировал транзакционную миграцию. Временная генерация ревизии из шаблона создала валидный Python-файл.
 
 **Повторная проверка после объединения с main `8c7ee09` (2026-12-01).** Файлы frontend совпадают с main. С ранее собранными образами и временным Compose-проектом на чистом томе прошли `docker compose config --quiet` и `up --no-build --pull never --wait`. Frontend вернул HTTP 200, backend — ready, PostgreSQL — ревизию Alembic `0001`. Временные ресурсы удалены. SPK-02 и Trivy не повторялись. Независимое ревью транзакций и конкурентности не проводилось и по решению владельца перенесено на FND-10. Владелец принял FND-04 при выполнении обновлённых критериев. DONE вступает в силу после merge.
+
+Владелец подтвердил 2026-12-03 завершение независимого ревью транзакций и конкурентности FND-04. Проверены diff `8c7ee09..bcaffe2` и реализация на базе `239d0d2`. Существенных дефектов не выявлено.
 
 **Известный технический долг для QLT-04.** Trivy 0.76.2 (`image --scanners vuln,secret --input` для локальных архивов образов) сообщил о 5 Critical и 178 High в PostgreSQL (`af515038250c`) и 2 Critical и 49 High в backend (`afa24ff6ddb8`). В сохранённом образе FND-03 (`1afc90799e9b`) набор Critical/High backend совпал по пакету, версии и ID. В PostgreSQL среди Critical есть находка по Go stdlib, встроенной в `gosu`, и находки по системным библиотекам Debian. Применимость находок к конфигурации проекта и план исправления требуют отдельного разбора. Trivy не обнаружил секреты в обоих образах и снимке исходников ревизии `cea35e5`. Локальные JSON и диагностическая сводка сохранены в игнорируемом каталоге `test-results/fnd04-trivy/`. До устранения применимых блокирующих рисков использовать изолированное локальное окружение и синтетические данные.
 
@@ -295,7 +297,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-10 — Foundation Acceptance
 
-**Stage:** A01 · **Type:** QUALITY · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** QUALITY · **Status:** DONE (после успешного CI итоговой ревизии и merge)\
 **Dependencies:** FND-01, FND-02, FND-03, FND-04, FND-05, FND-06, FND-07, FND-08, FND-09  
 **Design Prerequisites:** SPK-01–06; OD-08/09; концептуальный ERD согласовать.
 
@@ -317,13 +319,14 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Регрессия.** `uv run --locked ruff check` и `ruff format --check` прошли. `uv run --locked pytest --cov=real_estate_ai --cov-branch` — 10 passed, включая Testcontainers из отдельного PostgreSQL. `npm ci`, lint, typecheck, Vitest (7 passed), OpenAPI drift check и Playwright Chromium (3 passed) прошли с Node 24.22.3 и npm 11.19.1. Первый хостовый `npm ci` потребовал закреплённых версий вместо системных, повтор с ними прошёл после временного `ECONNRESET`.
 - **Повторное использование.** SPK-01–05 засчитаны по [реестру](docs/TECHNICAL_SPIKES.md). [Финальный CI PR #8](https://github.com/dix-1337/real-estate-ai/actions/runs/47116842266) завершился успешно. При проверке [CI main](https://github.com/dix-1337/real-estate-ai/actions/runs/47117783467) ещё шёл на `239d0d2`. CI ревизии FND-10 ожидает PR. Находки сторонних CVE остаются в QLT-04.
 - **Локальный diff и изоляция.** `git diff --check` и `git diff --cached --check` прошли. Gitleaks 8.30.0 проверил staged diff без находок. Оба временных Compose-проекта и их тома удалены с `down --volumes` после проверки принадлежности к синтетическому прогону.
-- **Согласование.** [DATA_MODEL.md](docs/design/DATA_MODEL.md) предложена к утверждению по OD-01. По OD-08 предлагаются проверенная пара резервных копий и измеренное локальное окружение, по OD-09 — базовый протокол SPK-06 для сравнения с A07/A08. Независимое ревью FND-04 по транзакциям и конкурентности требуется в отдельной сессии. База и итоговый merge FND-04 — `8c7ee09..bcaffe2`, актуальное состояние — `239d0d2`. Применимые результаты и решения передаются владельцу на приёмку.
+- **Приёмка (2026-12-03).** Владелец утвердил [DATA_MODEL.md](docs/design/DATA_MODEL.md) в рамках OD-01, принял процедуру восстановления PostgreSQL и S3, результаты SPK-06 как базу A01 по OD-08/09 и локальные результаты FND-10. Окончательные требования к оборудованию и параметры нагрузочного тестирования остаются открытыми.
+- **Независимое ревью.** Владелец подтвердил 2026-12-03 завершение независимого ревью транзакций и конкурентности FND-04. Проверены diff `8c7ee09..bcaffe2` и реализация на базе `239d0d2`. Существенных дефектов не выявлено.
 
 #### SG-A01 — Stage Gate
 
-**Status:** NOT_STARTED. Все задачи A01 DONE; применимые проверки и OD закрыты, блокирующих дефектов нет. SPK-01–06 выполнены; Compose, frontend/backend, PG/extensions, S3, worker/Mailpit, same-origin, migrations, tests/CI и изоляция работают; clean clone, базовый restore DB+files, ресурсы и концептуальный ERD проверены/согласованы. M1.
+**Status:** PASSED (после успешного CI итоговой ревизии FND-10 и merge). Все задачи A01 DONE; применимые проверки и OD закрыты, блокирующих дефектов нет. SPK-01–06 выполнены; Compose, frontend/backend, PG/extensions, S3, worker/Mailpit, same-origin, migrations, tests/CI и изоляция работают; clean clone, базовый restore DB+files, ресурсы и концептуальный ERD проверены/согласованы. M1.
 
-**Evidence:** См. FND-10. Приёмка концептуальной модели и применимых OD, независимое ревью FND-04, CI FND-10 и принятие задачи владельцем ещё требуются.
+**Evidence:** См. FND-10. Приёмка владельца и независимое ревью FND-04 подтверждены 2026-12-03. SG-A01 и M1 вступают в силу после успешного CI итоговой ревизии PR FND-10 и merge владельцем.
 
 
 ### A02 — Identity & Access Management

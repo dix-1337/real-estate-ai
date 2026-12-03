@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 7/87 DONE после merge FND-07; SPK: 4/14 PASSED.
-- Active task: FND-07 — принята владельцем, ожидает merge. После merge активных задач нет.
+- Milestones: 0/6; A stages: 0/11; A tasks: 8/87 DONE после merge FND-08; SPK: 5/14 PASSED.
+- Active task: FND-08 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -240,7 +240,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-08 — Durable Queue & Worker
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-03, FND-04  
 **Design Prerequisites:** OD-01/05; SPK-03 до принятия Procrastinate.
 
@@ -254,7 +254,18 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-03, integration, crash/retry/concurrency, SMTP smoke.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-03, `074de37`, Windows 11 / Docker Linux):** [SPK-03](docs/TECHNICAL_SPIKES.md#spk-03--procrastinate-atomic-enqueue) пройден. Владелец согласовал Procrastinate 3.12.0, Mailpit v1.34.1 и `smtplib` для FND-08. Остальные части OD-01/05 сохраняют текущий статус.
+
+- `uv sync --locked`, `ruff check .`, `ruff format --check .` и `pytest -x` завершились успешно (6 тестов). [Интеграционный тест](backend/tests/integration/test_queue.py) подтвердил commit/rollback на PostgreSQL 17.12, отсутствие восстановления при живом heartbeat, автоматическое восстановление после принудительной остановки процесса при двух новых worker, единственный эффект в БД, retry, таймаут и выборочную очистку.
+- `docker compose --env-file .env.example -p rea-fnd08-final up -d --build --wait --wait-timeout 90` прошла на чистых томах. Сервис миграций завершился успешно. Проверены ревизии `0001` и `procrastinate_0043`, одинаковый image ID у backend, worker и migrate, heartbeat worker в БД и HTTP 200 readiness на origin фронтенда.
+- `uv run --locked --env-file .env.example --project backend python backend/scripts/verify_mail.py` подтвердил SMTP-приём и совпадение получателя и тела письма через локальный API Mailpit.
+- OpenAPI drift check прошёл. Playwright — 3 passed с каналом `msedge`, Node.js 24.22.3 и npm 11.19.1. Первый браузерный запуск остановился из-за отсутствия локального бинарника Chromium. После проверки использованные временные Compose-проекты и их синтетические тома удалены.
+
+**Исправления двух замечаний P2 независимого ревью (2026-12-03, база `00db331`):** четыре целевых сценария на PostgreSQL 17.12 воспроизвели перезапись результата и retry новой попытки устаревшим worker, обход задержки и обход исчерпанного лимита попыток. После исправления все четыре прошли. Проверка владельца и номера попытки выполняется под той же блокировкой строки, что и переход состояния. Recovery использует стратегию retry задачи. Конкурентные запуски recovery обрабатывают каждую зависшую попытку один раз.
+
+`uv run --locked --directory backend pytest -q --tb=short` — 10 passed, включая регрессию commit/rollback и восстановление после аварийного завершения worker с единственным эффектом в БД. Ruff check и format check прошли. SPK-03 и SMTP smoke текущим исправлением не затронуты, результаты выше относятся к исходной реализации.
+
+Независимое ревью выявило два замечания P2. Исправления и регрессионные проверки зафиксированы в `4c22710`. Владелец принял FND-08 и разрешил push и создание PR 2026-12-03. Merge выполняет владелец.
 
 #### FND-09 — Testing & CI Foundation
 
@@ -1802,7 +1813,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 | --- | --- | --- | --- | --- |
 | SPK-01 | FND-02 | Stack Compatibility | Совместимые версии, минимальные сборки, lockfile policy. | PASSED |
 | SPK-02 | FND-04 | PostgreSQL + pgvector + PostGIS | Один image, extensions, migrations, SQL/vector/spatial, real PG. | PASSED |
-| SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PLANNED |
+| SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PASSED |
 | SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PASSED |
 | SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PASSED |
 | SPK-06 | FND-10; RAG-01/RAG-02; A07 | Local Resource Consumption | CPU/RAM/disk, profiles, repeat A07–08; измерить без загрузки модели в каждый процесс. | PLANNED |

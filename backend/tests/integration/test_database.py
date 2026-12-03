@@ -1,68 +1,19 @@
 import asyncio
-import time
 from pathlib import Path
 
-import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
-from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from testcontainers.core.container import DockerContainer
 
-from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 from real_estate_ai.main import create_app
 
-DB_IMAGE = "real-estate-ai-postgres:17.12"
-TEST_DATABASE = "real_estate_test"
-TEST_PASSWORD = "test-only:@%"
 EXTENSIONS = text(
     "SELECT extname, extversion FROM pg_extension "
     "WHERE extname IN ('postgis', 'vector') ORDER BY extname"
 )
-
-
-@pytest.fixture
-def database():
-    container = (
-        DockerContainer(DB_IMAGE)
-        .with_env("POSTGRES_DB", TEST_DATABASE)
-        .with_env("POSTGRES_USER", TEST_DATABASE)
-        .with_env("POSTGRES_PASSWORD", TEST_PASSWORD)
-        .with_tmpfs_mount("/var/lib/postgresql/data")
-    )
-    # Docker chooses a free host port and publishes it only on loopback.
-    container.ports["5432/tcp"] = ("127.0.0.1", None)
-    if not container.get_docker_client().client.images.list(name=DB_IMAGE):
-        pytest.fail("Build the project image first with docker compose build postgres")
-
-    with container:
-        port = int(container.get_exposed_port(5432))
-        bindings = container.get_wrapped_container().ports["5432/tcp"]
-        assert bindings == [{"HostIp": "127.0.0.1", "HostPort": str(port)}]
-        for _ in range(60):
-            try:
-                with psycopg.connect(
-                    host="127.0.0.1",
-                    port=port,
-                    dbname=TEST_DATABASE,
-                    user=TEST_DATABASE,
-                    password=TEST_PASSWORD,
-                    connect_timeout=1,
-                ):
-                    break
-            except psycopg.OperationalError:
-                time.sleep(0.5)
-        else:
-            pytest.fail("The isolated PostgreSQL container did not accept connections")
-        yield Settings(
-            db_port=port,
-            db_name=TEST_DATABASE,
-            db_user=TEST_DATABASE,
-            db_password=SecretStr(TEST_PASSWORD),
-        )
 
 
 @pytest.fixture
@@ -77,7 +28,7 @@ async def check_extensions(settings, *, installed):
     try:
         async with engine.connect() as connection:
             assert await connection.scalar(text("SHOW server_version_num")) == "170012"
-            assert await connection.scalar(text("SELECT current_database()")) == TEST_DATABASE
+            assert await connection.scalar(text("SELECT current_database()")) == settings.db_name
             expected = [("postgis", "3.7.0"), ("vector", "0.8.7")] if installed else []
             assert (await connection.execute(EXTENSIONS)).all() == expected
             if installed:

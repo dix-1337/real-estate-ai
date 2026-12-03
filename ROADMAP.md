@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 7/87 DONE; SPK: 5/14 PASSED.
-- Active task: FND-08 — два замечания P2 исправлены, ожидается повторное независимое ревью.
+- Milestones: 0/6; A stages: 0/11; A tasks: 8/87 DONE после merge FND-08; SPK: 5/14 PASSED.
+- Active task: FND-08 — принята владельцем, ожидает merge. После merge активных задач нет.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -240,7 +240,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-08 — Durable Queue & Worker
 
-**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
+**Stage:** A01 · **Type:** INFRA · **Status:** DONE (после merge)\
 **Dependencies:** FND-03, FND-04  
 **Design Prerequisites:** OD-01/05; SPK-03 до принятия Procrastinate.
 
@@ -265,7 +265,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 `uv run --locked --directory backend pytest -q --tb=short` — 10 passed, включая регрессию commit/rollback и восстановление после аварийного завершения worker с единственным эффектом в БД. Ruff check и format check прошли. SPK-03 и SMTP smoke текущим исправлением не затронуты, результаты выше относятся к исходной реализации.
 
-Повторное независимое ревью исправлений и приёмка владельцем остаются открытыми. Push и PR ожидают разрешения.
+Независимое ревью выявило два замечания P2. Исправления и регрессионные проверки зафиксированы в `4c22710`. Владелец принял FND-08 и разрешил push и создание PR 2026-12-03. Merge выполняет владелец.
 
 #### FND-09 — Testing & CI Foundation
 

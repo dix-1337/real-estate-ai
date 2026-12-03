@@ -120,7 +120,8 @@ uv run --locked pytest
 The private GitHub repository uses GitHub Flow. After the initial bootstrap on
 `main`, use one short-lived branch per roadmap task and write Conventional
 Commits. The project owner authorizes pushes and pull requests and accepts
-changes before merging. Required CI checks apply once CI is introduced.
+changes before merging. The Foundation check runs on pull requests to
+`main`. See the [testing guide](docs/TESTING.md) for the CI and review policy.
 
 Keep local environment values in an ignored `.env` file. Use
 [.env.example](.env.example) for settings documentation and safe placeholders.

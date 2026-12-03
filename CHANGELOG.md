@@ -17,3 +17,5 @@
   backup and restore procedure.
 - A PostgreSQL-backed durable queue with atomic enqueue, a Compose worker with
   automatic stalled-job recovery, and a local Mailpit SMTP smoke check.
+- GitHub Actions checks for lint, types, tests, branch coverage, Compose build,
+  OpenAPI drift, Chromium smoke, and security scans.

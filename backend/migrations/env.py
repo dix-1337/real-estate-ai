@@ -6,9 +6,11 @@ from sqlalchemy.engine import Connection
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 
+version_table = context.config.get_main_option("version_table", "alembic_version")
+
 
 def run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection)
+    context.configure(connection=connection, version_table=version_table)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -27,7 +29,7 @@ async def run_online() -> None:
 
 
 if context.is_offline_mode():
-    context.configure(dialect_name="postgresql", literal_binds=True)
+    context.configure(dialect_name="postgresql", literal_binds=True, version_table=version_table)
     with context.begin_transaction():
         context.run_migrations()
 else:

@@ -6,9 +6,9 @@ AI assistant that answers using the catalog and verified knowledge sources.
 
 ## Development status
 
-FastAPI, Next.js, PostgreSQL with PostGIS and pgvector, and SeaweedFS run locally in
-Docker Compose. The frontend serves a Russian-language starter page while the
-catalog is under development.
+FastAPI, Next.js, PostgreSQL with PostGIS and pgvector, SeaweedFS, a Procrastinate
+worker, and Mailpit run locally in Docker Compose. The frontend serves a
+Russian-language starter page while the catalog is under development.
 
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
@@ -24,8 +24,9 @@ With Docker Compose available, run from the repository root:
 docker compose up --build --wait
 ```
 
-Compose runs Alembic after PostgreSQL starts, then starts the backend and
-frontend. Open the [frontend](http://127.0.0.1:3000/) or check
+Compose runs the application and queue migrations after PostgreSQL starts,
+then starts the backend, worker, and frontend. Open the
+[frontend](http://127.0.0.1:3000/) or check
 [`/api/v1/health/ready`](http://127.0.0.1:3000/api/v1/health/ready) on
 the same origin. Next.js proxies `/api/v1/*` to FastAPI. Server rendering
 queries FastAPI on the internal Compose network. Readiness tracks the
@@ -34,21 +35,27 @@ on the backend development port. The services publish their ports only on
 loopback. Copy `.env.example` to `.env` to override the ports, log level,
 or local development credentials. PostgreSQL uses those credentials when it
 initializes an empty volume. Stop the stack with `docker compose down` to
-retain the database and object storage volumes. See the [local storage guide](docs/DEPLOYMENT.md)
-for S3 configuration, backup, and restore.
+retain the database and object storage volumes. Inspect local test emails in
+[Mailpit](http://127.0.0.1:8025/). See the [local deployment guide](docs/DEPLOYMENT.md)
+for queue operations and S3 backup and restore.
 
 For hybrid development, start the data services with
-`docker compose up -d --build --wait postgres object-storage`, then run these PowerShell
+`docker compose up -d --build --wait postgres object-storage mailpit`, then run these PowerShell
 commands from the repository root. Use `../.env` if you configured overrides.
 
 ```powershell
 cd backend
 uv sync --locked
 uv run --locked --env-file ../.env.example python -m alembic upgrade head
+uv run --locked --env-file ../.env.example python -m alembic -n queue upgrade head
 uv run --locked --env-file ../.env.example uvicorn --app-dir src --factory real_estate_ai.main:create_app `
   --loop real_estate_ai.infrastructure.database:database_loop_factory `
   --host 127.0.0.1 --no-access-log --no-proxy-headers --no-server-header
 ```
+
+To also run the worker on the host, open a second PowerShell session in
+`backend`, set `$env:PYTHONPATH = 'src'`, and run
+`uv run --locked --env-file ../.env.example python -m real_estate_ai.worker`.
 
 ### Frontend checks
 

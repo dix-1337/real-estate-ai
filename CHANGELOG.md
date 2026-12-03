@@ -15,3 +15,5 @@
   check, and API readiness feedback in the frontend.
 - Private local S3 storage with SeaweedFS, a boto3 adapter, and a verified
   backup and restore procedure.
+- A PostgreSQL-backed durable queue with atomic enqueue, a Compose worker with
+  automatic stalled-job recovery, and a local Mailpit SMTP smoke check.

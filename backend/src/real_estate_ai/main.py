@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
+from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
 from real_estate_ai.problems import Problem, problem_response
 
@@ -35,6 +36,7 @@ class Health(BaseModel):
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_database_engine(app.state.settings)
     app.state.db_sessions = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.queue = create_queue(app.state.settings)
     try:
         with closing(S3Storage(app.state.settings)) as storage:
             app.state.storage = storage

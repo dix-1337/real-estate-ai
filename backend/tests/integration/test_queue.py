@@ -2,6 +2,7 @@ import asyncio
 import multiprocessing
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 
@@ -9,12 +10,14 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from procrastinate import App, JobContext, RetryStrategy
+from procrastinate.jobs import Job, Status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 from real_estate_ai.infrastructure.queue import (
+    WorkerHeartbeatExpired,
     create_queue,
     enqueue_in_transaction,
     recover_stalled_jobs,
@@ -28,7 +31,9 @@ def register_probe(app: App, engine: AsyncEngine):
     @app.task(
         name="integration.probe",
         pass_context=True,
-        retry=RetryStrategy(max_attempts=1, retry_exceptions=(RuntimeError,)),
+        retry=RetryStrategy(
+            max_attempts=1, retry_exceptions=(RuntimeError, WorkerHeartbeatExpired)
+        ),
     )
     async def probe(context: JobContext, key: str, mode: str = "normal") -> None:
         if mode == "timeout":
@@ -77,12 +82,103 @@ async def wait_for(check: Callable[[], Awaitable], expected, timeout: int = 12) 
             await asyncio.sleep(0.1)
 
 
-def test_durable_queue(database: Settings) -> None:
+@pytest.fixture
+def migrated_queue(database: Settings) -> Settings:
     config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"), ini_section="queue")
     config.attributes["settings"] = database
     command.upgrade(config, "head")
     command.upgrade(config, "head")
-    asyncio.run(exercise_queue(database), loop_factory=database_loop_factory)
+    return database
+
+
+def test_durable_queue(migrated_queue: Settings) -> None:
+    asyncio.run(exercise_queue(migrated_queue), loop_factory=database_loop_factory)
+
+
+async def claim(app: App) -> Job:
+    worker_id = await app.job_manager.register_worker()
+    job = await app.job_manager.fetch_job(queues=["recovery_test"], worker_id=worker_id)
+    assert job is not None
+    return job
+
+
+async def expire_heartbeat(app: App, job: Job) -> None:
+    await app.connector.execute_query_async(
+        "UPDATE procrastinate_workers SET last_heartbeat=now() - interval '1 minute' "
+        "WHERE id=%(worker_id)s",
+        worker_id=job.worker_id,
+    )
+
+
+@pytest.mark.parametrize("operation", ["finish", "retry"])
+def test_stale_worker_cannot_update_new_attempt(migrated_queue: Settings, operation: str) -> None:
+    async def verify() -> None:
+        app = create_queue(migrated_queue)
+
+        @app.task(name="integration.fence", queue="recovery_test", retry=1)
+        async def probe() -> None:
+            pass
+
+        async with app.open_async():
+            job_id = await probe.defer_async()
+            old = await claim(app)
+            await expire_heartbeat(app, old)
+            assert await recover_stalled_jobs(app) == 1
+            new = await claim(app)
+            assert new.id == job_id and new.attempts == 1
+            assert new.worker_id != old.worker_id
+
+            if operation == "finish":
+                await app.job_manager.finish_job(old, Status.SUCCEEDED, delete_job=False)
+            else:
+                await app.job_manager.retry_job(old)
+            [current] = await app.job_manager.list_jobs_async(id=job_id)
+            assert (current.status, current.attempts, current.worker_id) == (
+                "doing",
+                new.attempts,
+                new.worker_id,
+            )
+            await app.job_manager.finish_job(new, Status.SUCCEEDED, delete_job=False)
+            assert await app.job_manager.get_job_status_async(job_id) == Status.SUCCEEDED
+
+    asyncio.run(verify(), loop_factory=database_loop_factory)
+
+
+@pytest.mark.parametrize("exhausted", [False, True])
+def test_recovery_respects_retry_strategy(migrated_queue: Settings, exhausted: bool) -> None:
+    async def verify() -> None:
+        app = create_queue(migrated_queue)
+
+        @app.task(
+            name="integration.backoff",
+            queue="recovery_test",
+            retry=RetryStrategy(max_attempts=1, wait=60),
+        )
+        async def probe() -> None:
+            pass
+
+        async with app.open_async():
+            job_id = await probe.defer_async()
+            job = await claim(app)
+            if exhausted:
+                await app.job_manager.retry_job(job)
+                job = await claim(app)
+                assert job.attempts == 1
+            await expire_heartbeat(app, job)
+            before_recovery = datetime.now(UTC)
+            sweeps = await asyncio.gather(recover_stalled_jobs(app), recover_stalled_jobs(app))
+            assert sorted(sweeps) == [0, 1]
+            [recovered] = await app.job_manager.list_jobs_async(id=job_id)
+            if exhausted:
+                assert (recovered.status, recovered.attempts) == ("failed", 2)
+            else:
+                assert (recovered.status, recovered.attempts) == ("todo", 1)
+                assert recovered.scheduled_at is not None
+                assert recovered.scheduled_at >= before_recovery + timedelta(seconds=60)
+                worker_id = await app.job_manager.register_worker()
+                assert await app.job_manager.fetch_job(["recovery_test"], worker_id) is None
+
+    asyncio.run(verify(), loop_factory=database_loop_factory)
 
 
 async def exercise_queue(settings: Settings) -> None:

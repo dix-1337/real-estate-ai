@@ -287,7 +287,9 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 - `uv sync --locked`, Ruff check и format check прошли. `pytest --cov=real_estate_ai --cov-branch` — 10 passed с PostgreSQL Testcontainers, 16/24 ветвей диагностического покрытия. Два сценария fencing сначала упали при немедленном чтении после retry. После ограниченного ожидания готовности задачи оба прошли вместе с проверками backoff и полной регрессией.
 - `npm ci`, lint, typecheck, Vitest (7 passed) и build прошли. Compose build и запуск в отдельном временном проекте прошли. OpenAPI check и Playwright Chromium (3 passed) прошли. Подменённая схема вызвала код 1, сгенерированный файл сохранился. Временный Compose-проект и его тестовые тома удалены.
-- `actionlint` прошёл. `pip-audit` проверил 53 зависимости, оба `npm audit` прошли. GitHub API подтвердил доступность Actions и ответ 403 для защиты веток и rulesets в приватном репозитории на текущем плане. Порядок приёмки и политика покрытия описаны в [TESTING.md](docs/TESTING.md). Hosted CI и артефакт покрытия проверяются в PR.
+- `actionlint` прошёл. `pip-audit` проверил 53 зависимости, оба `npm audit` прошли. GitHub API подтвердил доступность Actions и ответ 403 для защиты веток и rulesets в приватном репозитории на текущем плане. Порядок приёмки и политика покрытия описаны в [TESTING.md](docs/TESTING.md).
+- Gitleaks на `e017032` проверил 26 коммитов и не нашёл секретов. Trivy 0.76.2 просканировал три образа. Сторонние находки (Critical / High), отложенные для QLT-04: PostgreSQL 5 / 169, backend 2 / 41, frontend 0 / 7.
+- [PR #8](https://github.com/dix-1337/real-estate-ai/pull/8). [Первый hosted CI](https://github.com/dix-1337/real-estate-ai/actions/runs/47113946725) прошёл сборку и тесты и загрузил XML покрытия. Очистка после сканирования Trivy вернула код 1 из-за файлов кэша, записанных от root. Исправление запускает Trivy с UID/GID раннера.
 
 #### FND-10 — Foundation Acceptance
 

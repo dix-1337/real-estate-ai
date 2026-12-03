@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- После успешного CI итоговой ревизии FND-10 и merge владельцем: Milestones 1/6 (M1); A stages 1/11 (SG-A01); A tasks 10/87 DONE; SPK 6/14 PASSED.
-- Active task: FND-10 — принята владельцем, ожидает успешный CI итоговой ревизии и merge. После merge активных задач нет.
+- Milestones 1/6 (M1); A stages 1/11 (SG-A01); A tasks 10/87 DONE; SPK 6/14 PASSED. FND-10 принят и влит в `main` (`9a40472`).
+- Active task: IDN-01 — BLOCKED в рабочей ветке. Требуется решение владельца по гарантии сохранения принятого запроса на удаление при восстановлении.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -297,7 +297,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-10 — Foundation Acceptance
 
-**Stage:** A01 · **Type:** QUALITY · **Status:** DONE (после успешного CI итоговой ревизии и merge)\
+**Stage:** A01 · **Type:** QUALITY · **Status:** DONE\
 **Dependencies:** FND-01, FND-02, FND-03, FND-04, FND-05, FND-06, FND-07, FND-08, FND-09  
 **Design Prerequisites:** SPK-01–06; OD-08/09; концептуальный ERD согласовать.
 
@@ -317,16 +317,17 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Persistence и restore.** `up -d --force-recreate --no-build --wait` сохранил строку с S3-ключом и объект с метаданными. После остановки писателей получены `pg_dump -Fc` и архив остановленного SeaweedFS. В отдельном проекте до восстановления отсутствовали прикладные таблицы и объект. `pg_restore --exit-on-error --single-transaction` и распаковка архива вернули строку, файл с совпадающим SHA-256 и метаданные. Подтверждены ревизии `0001` и `procrastinate_0043`, расширения PostGIS 3.7.0 и pgvector 0.8.7. Повторный запуск миграций, backend readiness и запуск worker на восстановленной копии прошли. Команды описаны в [DEPLOYMENT.md](docs/DEPLOYMENT.md#согласованная-копия-postgresql-и-s3). Проверка защиты от повторного появления удалённых персональных данных после восстановления относится к QLT-06.
 - **Ресурсы.** [SPK-06](docs/TECHNICAL_SPIKES.md#spk-06--local-resource-consumption) фиксирует CPU/RAM для полного Compose без тестовых запросов и во время HTTP smoke, размер образов и томов. Это базовый замер A01. Выбор минимального RAM/OS и протокол нагрузочных измерений остаются открытыми в OD-08/09.
 - **Регрессия.** `uv run --locked ruff check` и `ruff format --check` прошли. `uv run --locked pytest --cov=real_estate_ai --cov-branch` — 10 passed, включая Testcontainers из отдельного PostgreSQL. `npm ci`, lint, typecheck, Vitest (7 passed), OpenAPI drift check и Playwright Chromium (3 passed) прошли с Node 24.22.3 и npm 11.19.1. Первый хостовый `npm ci` потребовал закреплённых версий вместо системных, повтор с ними прошёл после временного `ECONNRESET`.
-- **Повторное использование.** SPK-01–05 засчитаны по [реестру](docs/TECHNICAL_SPIKES.md). [Финальный CI PR #8](https://github.com/dix-1337/real-estate-ai/actions/runs/47116842266) завершился успешно. При проверке [CI main](https://github.com/dix-1337/real-estate-ai/actions/runs/47117783467) ещё шёл на `239d0d2`. CI ревизии FND-10 ожидает PR. Находки сторонних CVE остаются в QLT-04.
+- **Повторное использование.** SPK-01–05 засчитаны по [реестру](docs/TECHNICAL_SPIKES.md). [Финальный CI PR #8](https://github.com/dix-1337/real-estate-ai/actions/runs/47116842266) завершился успешно. При проверке [CI main](https://github.com/dix-1337/real-estate-ai/actions/runs/47117783467) ещё шёл на `239d0d2`. На момент локального прогона CI ревизии FND-10 ожидал PR. Находки сторонних CVE остаются в QLT-04.
 - **Локальный diff и изоляция.** `git diff --check` и `git diff --cached --check` прошли. Gitleaks 8.30.0 проверил staged diff без находок. Оба временных Compose-проекта и их тома удалены с `down --volumes` после проверки принадлежности к синтетическому прогону.
 - **Приёмка (2026-12-03).** Владелец утвердил [DATA_MODEL.md](docs/design/DATA_MODEL.md) в рамках OD-01, принял процедуру восстановления PostgreSQL и S3, результаты SPK-06 как базу A01 по OD-08/09 и локальные результаты FND-10. Окончательные требования к оборудованию и параметры нагрузочного тестирования остаются открытыми.
 - **Независимое ревью.** Владелец подтвердил 2026-12-03 завершение независимого ревью транзакций и конкурентности FND-04. Проверены diff `8c7ee09..bcaffe2` и реализация на базе `239d0d2`. Существенных дефектов не выявлено.
+- **Итоговый CI и merge.** [Foundation CI](https://github.com/dix-1337/real-estate-ai/actions/runs/47130958022) завершился успешно для `1576183` в [PR #9](https://github.com/dix-1337/real-estate-ai/pull/9). Merge в `main` подтверждён через `git fetch origin` и `git show -s origin/main`: `9a40472`.
 
 #### SG-A01 — Stage Gate
 
-**Status:** PASSED (после успешного CI итоговой ревизии FND-10 и merge). Все задачи A01 DONE; применимые проверки и OD закрыты, блокирующих дефектов нет. SPK-01–06 выполнены; Compose, frontend/backend, PG/extensions, S3, worker/Mailpit, same-origin, migrations, tests/CI и изоляция работают; clean clone, базовый restore DB+files, ресурсы и концептуальный ERD проверены/согласованы. M1.
+**Status:** PASSED. Все задачи A01 DONE; применимые проверки и OD закрыты, блокирующих дефектов нет. SPK-01–06 выполнены; Compose, frontend/backend, PG/extensions, S3, worker/Mailpit, same-origin, migrations, tests/CI и изоляция работают; clean clone, базовый restore DB+files, ресурсы и концептуальный ERD проверены/согласованы. M1.
 
-**Evidence:** См. FND-10. Приёмка владельца и независимое ревью FND-04 подтверждены 2026-12-03. SG-A01 и M1 вступают в силу после успешного CI итоговой ревизии PR FND-10 и merge владельцем.
+**Evidence:** См. FND-10. Приёмка владельца, независимое ревью FND-04, успешный CI итоговой ревизии PR #9 и merge в `main` подтверждены.
 
 
 ### A02 — Identity & Access Management
@@ -335,7 +336,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-01 — Identity Detailed Design
 
-**Stage:** A02 · **Type:** DESIGN · **Status:** PLANNED  
+**Stage:** A02 · **Type:** DESIGN · **Status:** BLOCKED\
 **Dependencies:** SG-A01  
 **Design Prerequisites:** OD-01/04/05/06/10/11; план SPK-07.
 
@@ -349,7 +350,13 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** Design review, threat model, test plan.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-03, база `9a40472`, Windows / PowerShell).**
+
+- **DoR и Foundation.** SG-A01 PASSED, итоговый CI PR #9 и merge подтверждены. По `git ls-files` и чтению исходников сверены Alembic `0001` (расширения PostgreSQL), очередь Procrastinate 3.12.0 с атомарным enqueue, SMTP smoke с Mailpit v1.34.1, Next.js 16.4.6 и same-origin rewrite. Foundation предоставляет инфраструктуру для реализации Identity. В дизайне уточнены границы переиспользования SMTP и server Fetch, а код для malformed JSON сопоставлен с текущим `BAD_REQUEST`.
+- **Scope и Traceability.** Согласованный владельцем [IDENTITY.md](docs/design/IDENTITY.md) сверен с PROJECT, ARCHITECTURE, ROADMAP, AGENTS и DATA_MODEL. ERD, владение данными, матрица ролей, CLI Admin, lifecycle, сроки и одноразовые токены, профили/API/UX, служебная почта, гостевая граница и threat model покрыты. Полный набор ID из Traceability совпадает с §12 дизайна; группы IDN-T01–08 описывают позитивные, негативные и конкурентные проверки. Выполнение FR/NFR/AC реализации ожидает соответствующих задач.
+- **OD и SPK.** Применимые решения OD-01/04/05/06/10/11 и остатки сведены в [§13](docs/design/IDENTITY.md#13-открытые-решения-и-передача-codex). Сессии, proxy и SSR условны до [SPK-07](docs/design/IDENTITY.md#11-spk-07--sessions-cookies-csrf--next-ssr). План охватывает реальный HTTP, cookies, Origin/CSRF, revoke/logout, SSR cache isolation и повтор SSE в AIC-04. SPK-07 и замеры Argon2id запланированы в IDN-02, проверка надёжности журнала восстановления — в IDN-07.
+- **Блокер приёмки.** В [§10 дизайна](docs/design/IDENTITY.md#10-удаление-retention-и-восстановление) ответ `202` возможен после commit в PostgreSQL, до записи независимого журнала воркером. Если БД потеряна в этом интервале и снимок старше запроса, ни снимок, ни журнал не содержат принятого запроса, хотя процедура обещает повторить незавершённые удаления. Открыта применимая часть OD-04/10. Рекомендация на согласование: определить порядок надёжной фиксации принятого намерения до `202`, обработку сбоя между хранилищами и отказ запуска при неполном покрытии журналом. Проверку восстановления после потери БД в этом интервале согласовать для IDN-07. Текущий протокол оставлен для решения владельцем.
+- **Локальные проверки.** `git diff --check`, `git diff --cached --check`, `git diff origin/main --check` и Gitleaks 8.30.0 (`git --staged --redact=100`) прошли. Сверка Markdown через Python подтвердила 46 ID трассировки, 6 применимых OD, 7 проверок SPK-07, 8 групп тестов и 10 локальных ссылок с проверкой указанных якорей. Runtime-регрессия не запускалась для документационного diff. Итоговая приёмка владельца, отдельное ревью затронутых гарантий auth/access и удаления, CI и merge IDN-01 ещё впереди.
 
 #### IDN-02 — Session Authentication & Authorization
 

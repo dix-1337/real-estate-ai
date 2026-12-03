@@ -2,7 +2,7 @@
 
 **Task:** IDN-01 · A02 · DESIGN\
 **Версия:** 1.0 · 2026-12-03\
-**Статус:** дизайн согласован владельцем и проверен на базе A01 `9a40472`. Протокол удаления и восстановления согласован по OD-04/10 (§10). Документ представлен на ревью. SPK-07 и измерения Argon2id запланированы в IDN-02.\
+**Статус:** дизайн согласован владельцем и проверен на базе A01 `9a40472`. Протокол удаления и восстановления согласован по OD-04/10 (§10). Дизайн принят владельцем 2026-12-03. SPK-07 и измерения Argon2id запланированы в IDN-02.\
 **Основание:** [PROJECT.md](../../PROJECT.md) v1.1 (§3, §4.4–4.5, UC-07/12/16, §8–9, Appendix A/B), [ARCHITECTURE.md](../../ARCHITECTURE.md) v1.0 (§4–7, §9–11, ADR), [ROADMAP.md](../../ROADMAP.md) (IDN-01–08, SG-A02, SPK-07, §7–9), [AGENTS.md](../../AGENTS.md) v1.2, [DATA_MODEL.md](DATA_MODEL.md).
 
 ## 1. Scope и границы
@@ -284,7 +284,7 @@ OD-10: сроки и согласия выше применимы только �
 
 **Threat model:** credential theft/replay/fixation → Argon2id, token hash/TTL, revoke (§5–6/T01–03); CSRF/XSS/cache leakage → Origin+synchronizer, HttpOnly/no-store/safe UI (§5/T01); BOLA/mass assignment/privilege escalation → trusted actor, allowlists, resource checks (§2/4/7/T04–05); brute force/DoS/enumeration → PostgreSQL buckets, bounded KDF, generic response (§5–6/T01–03); concurrency/race → UNIQUE, locks, CAS, fencing, atomic audit (§2–6/T01–05); PII/restore → minimal records, independent ledger, fail closed (§8–10/T06/08). TLS/HSTS, public staff TOTP и отдельная public demo isolation — B, не обещание сертификации.
 
-**IDN-01 Acceptance:** дизайн согласован владельцем. Сроки, действия, схема/API/UX, threat model, план SPK-07 и группы тестов зафиксированы. В §10 зафиксированы согласованные уточнения по трём замечаниям независимого ревью. Итоговая приёмка документа ожидается. DESIGN review не требует production-кода или успешного SPK-07 заранее. SG-A02 требует всех IDN-01–07 DONE, успешного SPK-07, реального SMTP, проверок Identity и независимого review; AC-06 и применимые части AC-07/15/23. AC-09/13/14 и полное AC-07 проверяются в соответствующих будущих модулях. Не объявлять весь FR закрытым по одному дизайну.
+**IDN-01 Acceptance:** дизайн согласован владельцем. Сроки, действия, схема/API/UX, threat model, план SPK-07 и группы тестов зафиксированы. В §10 зафиксированы согласованные уточнения по трём замечаниям независимого ревью. Владелец принял дизайн 2026-12-03 и подтвердил закрытие всех замечаний независимого ревью на `6bef1f4`. Статус DONE вступает в силу после успешного CI и merge. DESIGN review не требует production-кода или успешного SPK-07 заранее. SG-A02 требует всех IDN-01–07 DONE, успешного SPK-07, реального SMTP, проверок Identity и независимого review; AC-06 и применимые части AC-07/15/23. AC-09/13/14 и полное AC-07 проверяются в соответствующих будущих модулях. Не объявлять весь FR закрытым по одному дизайну.
 
 ## 13. Открытые решения и передача Codex
 

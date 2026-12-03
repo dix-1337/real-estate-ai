@@ -19,3 +19,8 @@
   automatic stalled-job recovery, and a local Mailpit SMTP smoke check.
 - GitHub Actions checks for lint, types, tests, branch coverage, Compose build,
   OpenAPI drift, Chromium smoke, and security scans.
+
+### Changed
+
+- Documented coordinated PostgreSQL and S3 backup and restore for the local
+  Compose stack.

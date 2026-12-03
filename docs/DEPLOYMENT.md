@@ -61,6 +61,43 @@ uv run --project backend --locked python backend/scripts/verify_storage.py resto
 с соответствующим `-p`. Удаляйте тома и архив только после проверки, что
 они принадлежат этому синтетическому прогону.
 
+### Согласованная копия PostgreSQL и S3
+
+Для локальной проверки используйте два изолированных Compose-проекта с
+синтетическими данными. Укажите свободные loopback-порты для каждого проекта
+и проверьте его имя и окружение перед командами. Положите в исходное
+окружение объект с метаданными и строку PostgreSQL с его ключом и SHA-256.
+
+1. Остановите все процессы, которые пишут в исходные PostgreSQL и S3,
+   включая backend, worker и запущенные на хосте процессы. Оставьте
+   PostgreSQL запущенным. Остановите `object-storage` и снимите архив
+   `objects.tar.gz` по команде выше. До окончания копирования сохраняйте
+   запрет на запись в оба хранилища.
+2. Снимите и скопируйте дамп из исходного проекта. Здесь `$source` — его
+   имя, а `$backup` — абсолютный путь к новому каталогу копии.
+
+   ```powershell
+   docker compose --env-file .env.example -p $source exec -T postgres sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/foundation.dump'
+   docker compose --env-file .env.example -p $source cp postgres:/tmp/foundation.dump "${backup}/foundation.dump"
+   ```
+
+3. В целевом проекте `$target` с новыми томами сначала запустите только
+   PostgreSQL. Убедитесь, что прикладные таблицы отсутствуют и `migrate`
+   ещё не запускался. Восстановите дамп одной транзакцией.
+
+   ```powershell
+   docker compose --env-file .env.example -p $target up -d --wait postgres
+   docker compose --env-file .env.example -p $target cp "${backup}/foundation.dump" postgres:/tmp/foundation.dump
+   docker compose --env-file .env.example -p $target exec -T postgres sh -ec 'pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" /tmp/foundation.dump'
+   ```
+
+4. Восстановите `objects.tar.gz` в пустой том целевого проекта по команде
+   выше, затем запустите `object-storage` и `migrate`. Сверьте обе
+   ревизии Alembic и расширения PostgreSQL. Получите ключ из восстановленной
+   строки, скачайте сам объект и сравните его метаданные и SHA-256. Дамп
+   PostgreSQL тоже содержит приватные данные и хранится вместе с архивом
+   S3 с ограниченным доступом.
+
 ## Очередь и локальная почта
 
 Compose запускает отдельный worker из образа backend. Перед стартом

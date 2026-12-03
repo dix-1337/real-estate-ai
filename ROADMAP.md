@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 9/87 DONE после merge FND-09; SPK: 5/14 PASSED.
-- Active task: FND-09 — принята владельцем, ожидает успешный CI итоговой ревизии и merge. После merge активных задач нет.
+- Milestones: 0/6; A stages: 0/11; A tasks: 9/87 DONE; SPK: 6/14 PASSED.
+- Active task: FND-10 — IN_REVIEW. Требуются независимое ревью FND-04, согласование концептуальной модели и применимых частей OD, CI ревизии FND-10 и приёмка владельца.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -295,7 +295,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-10 — Foundation Acceptance
 
-**Stage:** A01 · **Type:** QUALITY · **Status:** PLANNED  
+**Stage:** A01 · **Type:** QUALITY · **Status:** IN_REVIEW\
 **Dependencies:** FND-01, FND-02, FND-03, FND-04, FND-05, FND-06, FND-07, FND-08, FND-09  
 **Design Prerequisites:** SPK-01–06; OD-08/09; концептуальный ERD согласовать.
 
@@ -309,13 +309,21 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-06, clean clone, restore, CI, review.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-03, база `239d0d2`, Windows 11 / Docker Desktop Linux).**
+
+- **Clean clone.** `git clone --branch main --single-branch` с приватного GitHub, чистый status, только синтетический `.env.example`. `docker compose config --quiet` и сборка через `up -d --build --wait` использовали текущий build cache. Windows отклонила привязку 5432. С `REA_DB_PORT=25432` запуск `up -d --no-build --wait --wait-timeout 120` прошёл, `migrate` вышел с кодом 0. Frontend и same-origin readiness вернули HTTP 200, backend и worker запустились, `verify_mail.py` подтвердил письмо через SMTP и API Mailpit.
+- **Persistence и restore.** `up -d --force-recreate --no-build --wait` сохранил строку с S3-ключом и объект с метаданными. После остановки писателей получены `pg_dump -Fc` и архив остановленного SeaweedFS. В отдельном проекте до восстановления отсутствовали прикладные таблицы и объект. `pg_restore --exit-on-error --single-transaction` и распаковка архива вернули строку, файл с совпадающим SHA-256 и метаданные. Подтверждены ревизии `0001` и `procrastinate_0043`, расширения PostGIS 3.7.0 и pgvector 0.8.7. Повторный запуск миграций, backend readiness и запуск worker на восстановленной копии прошли. Команды описаны в [DEPLOYMENT.md](docs/DEPLOYMENT.md#согласованная-копия-postgresql-и-s3). Проверка защиты от повторного появления удалённых персональных данных после восстановления относится к QLT-06.
+- **Ресурсы.** [SPK-06](docs/TECHNICAL_SPIKES.md#spk-06--local-resource-consumption) фиксирует CPU/RAM для полного Compose без тестовых запросов и во время HTTP smoke, размер образов и томов. Это базовый замер A01. Выбор минимального RAM/OS и протокол нагрузочных измерений остаются открытыми в OD-08/09.
+- **Регрессия.** `uv run --locked ruff check` и `ruff format --check` прошли. `uv run --locked pytest --cov=real_estate_ai --cov-branch` — 10 passed, включая Testcontainers из отдельного PostgreSQL. `npm ci`, lint, typecheck, Vitest (7 passed), OpenAPI drift check и Playwright Chromium (3 passed) прошли с Node 24.22.3 и npm 11.19.1. Первый хостовый `npm ci` потребовал закреплённых версий вместо системных, повтор с ними прошёл после временного `ECONNRESET`.
+- **Повторное использование.** SPK-01–05 засчитаны по [реестру](docs/TECHNICAL_SPIKES.md). [Финальный CI PR #8](https://github.com/dix-1337/real-estate-ai/actions/runs/47116842266) завершился успешно. При проверке [CI main](https://github.com/dix-1337/real-estate-ai/actions/runs/47117783467) ещё шёл на `239d0d2`. CI ревизии FND-10 ожидает PR. Находки сторонних CVE остаются в QLT-04.
+- **Локальный diff и изоляция.** `git diff --check` и `git diff --cached --check` прошли. Gitleaks 8.30.0 проверил staged diff без находок. Оба временных Compose-проекта и их тома удалены с `down --volumes` после проверки принадлежности к синтетическому прогону.
+- **Согласование.** [DATA_MODEL.md](docs/design/DATA_MODEL.md) предложена к утверждению по OD-01. По OD-08 предлагаются проверенная пара резервных копий и измеренное локальное окружение, по OD-09 — базовый протокол SPK-06 для сравнения с A07/A08. Независимое ревью FND-04 по транзакциям и конкурентности требуется в отдельной сессии. База и итоговый merge FND-04 — `8c7ee09..bcaffe2`, актуальное состояние — `239d0d2`. Применимые результаты и решения передаются владельцу на приёмку.
 
 #### SG-A01 — Stage Gate
 
 **Status:** NOT_STARTED. Все задачи A01 DONE; применимые проверки и OD закрыты, блокирующих дефектов нет. SPK-01–06 выполнены; Compose, frontend/backend, PG/extensions, S3, worker/Mailpit, same-origin, migrations, tests/CI и изоляция работают; clean clone, базовый restore DB+files, ресурсы и концептуальный ERD проверены/согласованы. M1.
 
-**Evidence:** —.
+**Evidence:** См. FND-10. Приёмка концептуальной модели и применимых OD, независимое ревью FND-04, CI FND-10 и принятие задачи владельцем ещё требуются.
 
 
 ### A02 — Identity & Access Management
@@ -1824,7 +1832,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 | SPK-03 | FND-08 | Procrastinate Atomic Enqueue | Реальная общая транзакция: rollback отменяет job, commit видим worker; restart/replay/idempotency/retry; альтернатива только после согласования. | PASSED |
 | SPK-04 | FND-07 | S3 Compatibility | Upload/download/metadata/delete, permissions, failure cleanup, restart/restore. | PASSED |
 | SPK-05 | FND-06 | OpenAPI & TypeScript Integration | Same-origin, OpenAPI generation, typed Fetch, contract drift. | PASSED |
-| SPK-06 | FND-10; RAG-01/RAG-02; A07 | Local Resource Consumption | CPU/RAM/disk, profiles, repeat A07–08; измерить без загрузки модели в каждый процесс. | PLANNED |
+| SPK-06 | FND-10; RAG-01/RAG-02; A07 | Local Resource Consumption | CPU/RAM/disk, profiles, repeat A07–08; измерить без загрузки модели в каждый процесс. | PASSED (A01) |
 | SPK-07 | IDN-02; AIC-04 | Sessions, Cookies, CSRF & Next SSR | Real HTTP cookie forwarding/Origin/CSRF/logout/revoke/cache isolation; SSE повтор в A07. | PLANNED |
 | SPK-08 | PRP-01 → PRP-08 | Map & Geospatial Integration | Предварительный compatibility/terms до PRP-08; окончательно общие фильтры, spatial/coordinates и tiles failure. | PLANNED |
 | SPK-09 | AIC-03 → AIC-07/09/10/11 | LangGraph Checkpointing & Persistence | Базовый persistence/interrupt/replay до реализации; concurrent turns, guest transfer, deletion, no duplicate effect до SG-A07. | PLANNED |

@@ -34,7 +34,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 ## 2. Project Progress
 
 - Milestones: 0/6; A stages: 0/11; A tasks: 7/87 DONE; SPK: 5/14 PASSED.
-- Active task: FND-08 — SPK-03 пройден, реализация ожидает согласования зависимостей.
+- Active task: FND-08 — локальные критерии проверены, ожидается независимое ревью.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -240,7 +240,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-08 — Durable Queue & Worker
 
-**Stage:** A01 · **Type:** INFRA · **Status:** BLOCKED (согласование зависимостей)\
+**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
 **Dependencies:** FND-03, FND-04  
 **Design Prerequisites:** OD-01/05; SPK-03 до принятия Procrastinate.
 
@@ -254,7 +254,14 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** SPK-03, integration, crash/retry/concurrency, SMTP smoke.
 
-**Evidence (2026-12-03, база `fc71fa1`):** [SPK-03](docs/TECHNICAL_SPIKES.md#spk-03--procrastinate-atomic-enqueue) подтвердил атомарный enqueue, retry, таймаут, конкурентное выполнение, восстановление после остановки процесса, очистку и обновление служебной схемы на PostgreSQL 17.12. Ожидается согласование Procrastinate 3.12.0 и образа Mailpit v1.34.1. Интеграция очереди и worker в Compose, SMTP smoke и независимое ревью остаются открытыми.
+**Evidence (2026-12-03, `074de37`, Windows 11 / Docker Linux):** [SPK-03](docs/TECHNICAL_SPIKES.md#spk-03--procrastinate-atomic-enqueue) пройден. Владелец согласовал Procrastinate 3.12.0, Mailpit v1.34.1 и `smtplib` для FND-08. Остальные части OD-01/05 сохраняют текущий статус.
+
+- `uv sync --locked`, `ruff check .`, `ruff format --check .` и `pytest -x` завершились успешно (6 тестов). [Интеграционный тест](backend/tests/integration/test_queue.py) подтвердил commit/rollback на PostgreSQL 17.12, отсутствие восстановления при живом heartbeat, автоматическое восстановление после принудительной остановки процесса при двух новых worker, единственный эффект в БД, retry, таймаут и выборочную очистку.
+- `docker compose --env-file .env.example -p rea-fnd08-final up -d --build --wait --wait-timeout 90` прошла на чистых томах. Сервис миграций завершился успешно. Проверены ревизии `0001` и `procrastinate_0043`, одинаковый image ID у backend, worker и migrate, heartbeat worker в БД и HTTP 200 readiness на origin фронтенда.
+- `uv run --locked --env-file .env.example --project backend python backend/scripts/verify_mail.py` подтвердил SMTP-приём и совпадение получателя и тела письма через локальный API Mailpit.
+- OpenAPI drift check прошёл. Playwright — 3 passed с каналом `msedge`, Node.js 24.22.3 и npm 11.19.1. Первый браузерный запуск остановился из-за отсутствия локального бинарника Chromium. После проверки использованные временные Compose-проекты и их синтетические тома удалены.
+
+Независимое ревью и приёмка владельцем остаются открытыми. Push и PR ожидают разрешения.
 
 #### FND-09 — Testing & CI Foundation
 

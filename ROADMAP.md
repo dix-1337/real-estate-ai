@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones: 0/6; A stages: 0/11; A tasks: 8/87 DONE после merge FND-08; SPK: 5/14 PASSED.
-- Active task: FND-08 — принята владельцем, ожидает merge. После merge активных задач нет.
+- Milestones: 0/6; A stages: 0/11; A tasks: 8/87 DONE; SPK: 5/14 PASSED.
+- Active task: FND-09 — IN_REVIEW, CI и приёмка владельцем в PR.
 - Следующие задачи PLANNED. Все Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -269,7 +269,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### FND-09 — Testing & CI Foundation
 
-**Stage:** A01 · **Type:** INFRA · **Status:** PLANNED  
+**Stage:** A01 · **Type:** INFRA · **Status:** IN_REVIEW\
 **Dependencies:** FND-03, FND-04, FND-05, FND-06, FND-07, FND-08  
 **Design Prerequisites:** OD-09, доступные возможности GitHub/private CI.
 
@@ -283,7 +283,11 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** CI runs, deliberately failing check, E2E smoke.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-03, база `b1de36c`, Windows 11 / Docker Linux).**
+
+- `uv sync --locked`, Ruff check и format check прошли. `pytest --cov=real_estate_ai --cov-branch` — 10 passed с PostgreSQL Testcontainers, 16/24 ветвей диагностического покрытия. Два сценария fencing сначала упали при немедленном чтении после retry. После ограниченного ожидания готовности задачи оба прошли вместе с проверками backoff и полной регрессией.
+- `npm ci`, lint, typecheck, Vitest (7 passed) и build прошли. Compose build и запуск в отдельном временном проекте прошли. OpenAPI check и Playwright Chromium (3 passed) прошли. Подменённая схема вызвала код 1, сгенерированный файл сохранился. Временный Compose-проект и его тестовые тома удалены.
+- `actionlint` прошёл. `pip-audit` проверил 53 зависимости, оба `npm audit` прошли. GitHub API подтвердил доступность Actions и ответ 403 для защиты веток и rulesets в приватном репозитории на текущем плане. Порядок приёмки и политика покрытия описаны в [TESTING.md](docs/TESTING.md). Hosted CI и артефакт покрытия проверяются в PR.
 
 #### FND-10 — Foundation Acceptance
 

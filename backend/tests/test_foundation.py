@@ -1,53 +1,32 @@
-import asyncio
 import json
 import logging
 from uuid import UUID
 
+import anyio
 import pytest
 from fastapi import HTTPException
+from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, ValidationError
 
 from real_estate_ai.config import Settings
 from real_estate_ai.main import create_app
 
 
-async def request(app, path, *, method="GET", body=b""):
-    messages = []
-    sent_body = False
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
 
-    async def receive():
-        nonlocal sent_body
-        if not sent_body:
-            sent_body = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        await asyncio.Future()
 
-    async def send(message):
-        messages.append(message)
-
-    await app(
-        {
-            "type": "http",
-            "asgi": {"version": "3.0", "spec_version": "2.4"},
-            "http_version": "1.1",
-            "method": method,
-            "scheme": "http",
-            "path": path,
-            "query_string": b"token=synthetic-secret",
-            "headers": [
-                (b"authorization", b"Bearer synthetic-secret"),
-                (b"content-type", b"application/json"),
-                (b"x-trace-id", b"synthetic-secret"),
-            ],
+def make_client(app):
+    return AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+        headers={
+            "authorization": "Bearer synthetic-secret",
+            "content-type": "application/json",
+            "x-trace-id": "synthetic-secret",
         },
-        receive,
-        send,
-    )
-    start, *chunks = messages
-    return (
-        start["status"],
-        dict(start["headers"]),
-        json.loads(b"".join(chunk.get("body", b"") for chunk in chunks)),
+        params={"token": "synthetic-secret"},
     )
 
 
@@ -62,33 +41,43 @@ def test_settings(monkeypatch):
     assert "synthetic-secret" not in str(error.value)
 
 
-def test_liveness_and_readiness_follow_lifespan():
-    async def scenario():
-        app = create_app()
-        live = "/api/v1/health/live"
-        ready = "/api/v1/health/ready"
-        assert (await request(app, live))[2] == {"status": "alive"}
-        status, headers, body = await request(app, ready)
-        assert status == 503
-        assert headers[b"content-type"] == b"application/problem+json"
-        assert body["code"] == "SERVICE_UNAVAILABLE"
-        async with app.router.lifespan_context(app):
-            hits = await asyncio.gather(request(app, live), request(app, ready))
-            assert [(status, body) for status, _, body in hits] == [
-                (200, {"status": "alive"}),
-                (200, {"status": "ready"}),
-            ]
-            assert hits[0][1][b"x-trace-id"] != hits[1][1][b"x-trace-id"]
-        assert (await request(app, ready))[0] == 503
+@pytest.mark.anyio
+async def test_liveness_and_readiness_follow_lifespan():
+    app = create_app()
+    live = "/api/v1/health/live"
+    ready = "/api/v1/health/ready"
 
-    asyncio.run(scenario())
+    async with make_client(app) as client:
+        assert (await client.get(live)).json() == {"status": "alive"}
+        response = await client.get(ready)
+        assert response.status_code == 503
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["code"] == "SERVICE_UNAVAILABLE"
+
+        async with app.router.lifespan_context(app):
+            hits = {}
+
+            async def get(path):
+                hits[path] = await client.get(path)
+
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(get, live)
+                tasks.start_soon(get, ready)
+
+            assert hits[live].status_code == hits[ready].status_code == 200
+            assert hits[live].json() == {"status": "alive"}
+            assert hits[ready].json() == {"status": "ready"}
+            assert hits[live].headers["x-trace-id"] != hits[ready].headers["x-trace-id"]
+
+        assert (await client.get(ready)).status_code == 503
 
 
 class Payload(BaseModel):
     value: int
 
 
-def test_problem_responses_and_logs_are_safe(caplog):
+@pytest.mark.anyio
+async def test_problem_responses_and_logs_are_safe(caplog):
     app = create_app()
     caplog.set_level(logging.INFO, logger="real_estate_ai")
 
@@ -112,17 +101,19 @@ def test_problem_responses_and_logs_are_safe(caplog):
         ("/validate", "POST", b'{"value":"synthetic-secret"}', 422, "VALIDATION_ERROR"),
         ("/validate", "POST", b'{"value":"synthetic-secret"', 400, "BAD_REQUEST"),
     ]
-    for path, method, data, expected, code in cases:
-        status, headers, body = asyncio.run(request(app, path, method=method, body=data))
-        assert status == body["status"] == expected
-        assert headers[b"content-type"] == b"application/problem+json"
-        assert body["type"] == "about:blank"
-        assert body["code"] == code
-        assert body["trace_id"] == headers[b"x-trace-id"].decode()
-        assert UUID(hex=body["trace_id"]).version == 4
-        assert "synthetic-secret" not in json.dumps(body)
-        if expected == 405:
-            assert headers[b"allow"] == b"GET"
+    async with make_client(app) as client:
+        for path, method, data, expected, code in cases:
+            response = await client.request(method, path, content=data)
+            body = response.json()
+            assert response.status_code == body["status"] == expected
+            assert response.headers["content-type"] == "application/problem+json"
+            assert body["type"] == "about:blank"
+            assert body["code"] == code
+            assert body["trace_id"] == response.headers["x-trace-id"]
+            assert UUID(hex=body["trace_id"]).version == 4
+            assert "synthetic-secret" not in json.dumps(body)
+            if expected == 405:
+                assert response.headers["allow"] == "GET"
 
     events = [json.loads(record.message) for record in caplog.records]
     assert len(events) == len(cases)

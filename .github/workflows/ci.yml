@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundation:
+    name: Foundation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSE_PROJECT_NAME: rea-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan Git history for secrets
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            git --redact=100 --no-banner /repo
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
+      - name: Backend lint and format
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked ruff check
+          uv run --locked ruff format --check
+
+      - name: Build Compose images
+        run: docker compose --env-file .env.example build
+
+      - name: Backend tests and branch coverage
+        working-directory: backend
+        run: |
+          uv run --locked pytest --cov=real_estate_ai --cov-branch \
+            --cov-report=term-missing --cov-report=xml:coverage/coverage.xml
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-coverage
+          path: backend/coverage/coverage.xml
+          retention-days: 7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.node-version
+          package-manager-cache: false
+
+      - name: Frontend lint, typecheck and unit tests
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: OpenAPI drift and Chromium smoke
+        run: |
+          npm --prefix tools/openapi ci --no-audit --no-fund
+          (cd frontend && npx --no-install playwright install --with-deps chromium)
+          docker compose --env-file .env.example up -d --no-build --wait --wait-timeout 120
+          npm --prefix tools/openapi run check -- http://127.0.0.1:8000/openapi.json
+          npm --prefix frontend run test:e2e
+
+      - name: Stop Compose
+        if: always()
+        run: docker compose --env-file .env.example down --volumes
+
+      - name: Audit locked dependencies
+        run: bash .github/scripts/audit-dependencies.sh
+
+      - name: Scan built images on image changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            changes=$(git diff --name-only "$BASE_SHA" HEAD -- \
+              .github/workflows/ci.yml compose.yaml infrastructure/postgres \
+              backend/Dockerfile backend/.dockerignore backend/.python-version \
+              backend/pyproject.toml backend/uv.lock backend/alembic.ini backend/migrations backend/src \
+              frontend/Dockerfile frontend/.dockerignore frontend/.npmrc frontend/package.json \
+              frontend/package-lock.json frontend/next.config.ts frontend/postcss.config.mjs \
+              frontend/tsconfig.json frontend/src)
+            if [[ -z "$changes" ]]; then
+              echo "No build inputs changed."
+              exit 0
+            fi
+          fi
+
+          scan_dir=$(mktemp -d)
+          trap 'rm -rf -- "$scan_dir"' EXIT
+          for image in real-estate-ai-postgres:17.12 real-estate-ai-backend:local "${COMPOSE_PROJECT_NAME}-frontend"; do
+            docker image save "$image" -o "$scan_dir/image.tar"
+            docker run --rm -v "$scan_dir:/scan" \
+              aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+              image --cache-dir /scan/cache --scanners vuln --severity HIGH,CRITICAL \
+              --exit-code 0 --input /scan/image.tar
+          done

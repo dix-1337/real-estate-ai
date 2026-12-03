@@ -97,9 +97,13 @@ def test_durable_queue(migrated_queue: Settings) -> None:
 
 async def claim(app: App) -> Job:
     worker_id = await app.job_manager.register_worker()
-    job = await app.job_manager.fetch_job(queues=["recovery_test"], worker_id=worker_id)
-    assert job is not None
-    return job
+    # Retry scheduling uses the Python clock, while PostgreSQL decides eligibility.
+    async with asyncio.timeout(5):
+        while True:
+            job = await app.job_manager.fetch_job(queues=["recovery_test"], worker_id=worker_id)
+            if job is not None:
+                return job
+            await asyncio.sleep(0.05)
 
 
 async def expire_heartbeat(app: App, job: Job) -> None:

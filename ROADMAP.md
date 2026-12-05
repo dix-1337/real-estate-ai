@@ -34,9 +34,9 @@ Must — все требования §6.1 PROJECT, включая качест�
 ## 2. Project Progress
 
 - Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED после успешного CI и merge IDN-02. До merge — 11/87 DONE и 6/14 SPK PASSED.
-- Active task: IDN-02 принят владельцем, независимое ревью завершено. После успешного CI и merge активных задач нет.
+- Active task: IDN-03, регистрация Client и подтверждение Email.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
-- Корневой AGENTS.md v1.2 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
+- Корневой [AGENTS.md](AGENTS.md) v1.3 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
 
@@ -388,7 +388,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-03 — Client Registration & Email Verification
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  
+**Stage:** A02 · **Type:** FEATURE · **Status:** IN_REVIEW\
 **Dependencies:** IDN-02, FND-08, SG-A01  
 **Design Prerequisites:** OD-04/05/06; правила токенов и служебной почты.
 
@@ -402,7 +402,12 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** Integration, E2E, token expiry/replay, rate limits, SMTP.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-05, база `dce0b91`, Windows / PostgreSQL 17.12 / Docker Linux).**
+
+- **Backend.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q` — 26 passed, покрытие 82%. В том числе миграции upgrade/downgrade и шесть сценариев [IDN-T02](backend/tests/integration/test_registration.py): гонка регистрации, ограничение pending, проверка знания пароля, отзыв предыдущего токена, expiry, replay, wrong purpose, гонка верификации, лимиты PostgreSQL, откат enqueue, восстановление до и после SMTP, fencing при resend. Две пары реальных HTTP запросов на новый и существующий Email дали одинаковые 202 и тело. Измеренные пары заняли 90/76 и 79/63 мс.
+- **SMTP и журнал.** `docker compose --env-file .env.example -p rea-idn03-verification up -d --build --wait --wait-timeout 120` — сервисы готовы, миграция `0003` применена. При остановленном Mailpit регистрация вернула 202. PostgreSQL сохранил pending-аккаунт, сбой первой попытки и повтор в очереди. После запуска Mailpit и перезапуска worker вторая попытка завершилась успешно, письмо обнаружено в Mailpit. Текущие ID состояния сверены с маркерами на Linux-томе.
+- **Frontend и контракты.** `npm --prefix frontend run test:e2e` — по 9 passed в production Compose и гибридном запуске Next.js на Windows с backend и worker в Compose. [Браузерный сценарий](frontend/e2e/registration.e2e.ts) проверяет письмо, удаление fragment, отсутствие автоматического входа и последующий вход Client. Ruff check/format, npm lint/typecheck, Vitest (7 passed) и OpenAPI drift прошли.
+- **Локальный diff.** `git diff --check`, `git diff --cached --check`, Gitleaks 8.30.0 по staged diff без находок. Независимое ревью и приёмка владельца фиксируются отдельно.
 
 #### IDN-04 — Password Recovery
 

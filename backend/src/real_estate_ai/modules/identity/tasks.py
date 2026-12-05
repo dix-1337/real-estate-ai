@@ -16,6 +16,20 @@ MAX_BATCHES = 20
 
 CLEANUP = (
     """
+    DELETE FROM accounts WHERE id IN (
+        SELECT id FROM accounts
+        WHERE status IN ('pending', 'blocked') AND email_verified_at IS NULL
+            AND pending_expires_at <= :now
+        ORDER BY pending_expires_at LIMIT :batch FOR UPDATE SKIP LOCKED
+    )
+    """,
+    """
+    DELETE FROM account_tokens WHERE id IN (
+        SELECT id FROM account_tokens WHERE operation_expires_at <= :now
+        ORDER BY operation_expires_at LIMIT :batch FOR UPDATE SKIP LOCKED
+    )
+    """,
+    """
     DELETE FROM auth_sessions WHERE id IN (
         SELECT s.id FROM auth_sessions AS s JOIN accounts AS a ON a.id = s.account_id
         WHERE s.expires_at <= :now OR s.revoked_at IS NOT NULL OR

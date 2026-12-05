@@ -309,7 +309,13 @@ class Identity:
 
         reservation = await self.rate.consume(Bucket("login.email", email, 5, 900))
         password = normalize_password(password)
-        eligible = usable_account(snapshot) and 15 <= len(password) <= 128
+        eligible = bool(
+            snapshot
+            and snapshot.password_hash is not None
+            and snapshot.pending_change_id is None
+            and snapshot.status in ("active", "pending", "blocked")
+            and 15 <= len(password) <= 128
+        )
         try:
             valid, replacement = await self.passwords.verify(
                 snapshot.password_hash if eligible else None,
@@ -330,13 +336,20 @@ class Identity:
             accounts = await lock_accounts(db, snapshot.id, previous_id)
             account = accounts.get(snapshot.id)
             if (
-                not usable_account(account)
+                account is None
+                or account.pending_change_id is not None
                 or account.email != email
                 or account.security_version != snapshot.security_version
                 or account.password_hash != snapshot.password_hash
             ):
                 raise IdentityError(*INVALID_LOGIN)
             current = await resolve_login_session(db, cookies, csrf, accounts=accounts)
+            if account.status == "pending" and account.pending_expires_at > await server_time(db):
+                raise IdentityError(HTTPStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED")
+            if account.status == "blocked":
+                raise IdentityError(HTTPStatus.FORBIDDEN, "ACCOUNT_BLOCKED")
+            if not usable_account(account):
+                raise IdentityError(*INVALID_LOGIN)
             await revoke(db, current.actor)
             if current.actor.kind == "account" and cookies.guest is not None:
                 guest = await resolve_actor(db, Cookies(None, cookies.guest), touch=False)

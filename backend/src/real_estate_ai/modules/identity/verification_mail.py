@@ -1,0 +1,185 @@
+import asyncio
+import logging
+import secrets
+from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from uuid import UUID, uuid4
+
+from procrastinate import App, JobContext
+from procrastinate.jobs import Job
+from procrastinate.retry import BaseRetryStrategy, RetryDecision
+from sqlalchemy import RowMapping
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from real_estate_ai.config import Settings
+from real_estate_ai.infrastructure.database import create_database_engine
+from real_estate_ai.infrastructure.email import Delivery, send_local_email
+from real_estate_ai.infrastructure.queue import (
+    LOCK_OWNED_ATTEMPT,
+    WorkerHeartbeatExpired,
+)
+
+from .repositories import execute, one, server_time
+from .security import encode_token, token_digest
+from .services import lock_accounts
+
+logger = logging.getLogger(__name__)
+VERIFY_TTL = timedelta(hours=24)
+PURPOSE = "email_verification"
+RETRY_DELAYS = (30, 120)
+SENDER = "identity@example.invalid"
+
+
+class DeliveryRetry(Exception):
+    pass
+
+
+class MailRetryStrategy(BaseRetryStrategy):
+    def get_retry_decision(self, *, exception: BaseException, job: Job) -> RetryDecision | None:
+        if not isinstance(
+            exception, (DeliveryRetry, WorkerHeartbeatExpired, TimeoutError)
+        ) or job.attempts >= len(RETRY_DELAYS):
+            return None
+        retry_at = datetime.now(UTC) + timedelta(seconds=RETRY_DELAYS[job.attempts])
+        if retry_at >= datetime.fromisoformat(job.task_kwargs["deadline"]):
+            return None
+        return RetryDecision(retry_at=retry_at)
+
+
+def eligible_pending(account: RowMapping | None, now: datetime) -> bool:
+    return bool(
+        account
+        and account.role == "client"
+        and account.status == "pending"
+        and account.email_verified_at is None
+        and account.applied_change_id is not None
+        and now < account.pending_expires_at
+    )
+
+
+def current_verification(
+    account: RowMapping | None, operation: RowMapping | None, now: datetime
+) -> bool:
+    return bool(
+        eligible_pending(account, now)
+        and operation
+        and operation.account_id == account.id
+        and operation.purpose == PURPOSE
+        and operation.security_version == account.security_version
+        and operation.used_at is None
+        and operation.revoked_at is None
+        and now < operation.operation_expires_at
+    )
+
+
+async def acquire_job_attempt(db: AsyncSession, job: Job) -> bool:
+    # SQLAlchemy owns this transaction. Use its Psycopg connection for the same
+    # row lock used by queue recovery and fenced completion.
+    connection = await db.connection()
+    driver = (await connection.get_raw_connection()).driver_connection
+    cursor = await driver.execute(LOCK_OWNED_ATTEMPT, (job.id, job.worker_id, job.attempts))
+    return await cursor.fetchone() is not None
+
+
+async def deliver(
+    sessions: async_sessionmaker[AsyncSession], settings: Settings, job: Job, operation_id: UUID
+) -> None:
+    raw = encode_token(secrets.token_bytes(32))
+    attempt_id = uuid4()
+    async with sessions.begin() as db:
+        if not await acquire_job_attempt(db, job):
+            return
+        owner = await one(
+            db, "SELECT account_id FROM account_tokens WHERE id = :id", id=operation_id
+        )
+        if owner is None:
+            return
+        account = (await lock_accounts(db, owner.account_id)).get(owner.account_id)
+        operation = await one(
+            db, "SELECT * FROM account_tokens WHERE id = :id FOR UPDATE", id=operation_id
+        )
+        now = await server_time(db)
+        if (
+            not current_verification(account, operation, now)
+            or account.pending_change_id is not None
+            or operation.delivery_attempt > job.attempts
+            or operation.delivery_state == "sent"
+        ):
+            return
+        attempt = job.attempts + 1
+        await execute(
+            db,
+            """
+            UPDATE account_tokens
+            SET token_hash = :digest, issued_at = :now, expires_at = :deadline,
+                delivery_attempt = :attempt, delivery_state = 'sending'
+            WHERE id = :id
+            """,
+            id=operation_id,
+            digest=token_digest(raw),
+            now=now,
+            deadline=operation.operation_expires_at,
+            attempt=attempt,
+        )
+        await execute(
+            db,
+            "INSERT INTO security_mail_attempts VALUES (:id, :account, :now)",
+            id=attempt_id,
+            account=account.id,
+            now=now,
+        )
+        recipient = account.email
+
+    link = f"{settings.identity_origin}/verify-email#{raw}"
+    message = EmailMessage()
+    message["From"] = SENDER
+    message["To"] = recipient
+    message["Subject"] = "Подтвердите Email в Real Estate AI"
+    message.set_content(
+        f"Откройте ссылку и введите пароль, заданный при регистрации:\n\n{link}\n\n"
+        "Если вы не регистрировались, проигнорируйте это письмо.\n"
+    )
+    result = await asyncio.to_thread(
+        send_local_email,
+        settings.smtp_host,
+        settings.smtp_port,
+        SENDER,
+        recipient,
+        message.as_bytes(),
+    )
+    async with sessions.begin() as db:
+        if result is not Delivery.UNKNOWN:
+            await execute(db, "DELETE FROM security_mail_attempts WHERE id = :id", id=attempt_id)
+        if await acquire_job_attempt(db, job):
+            await execute(
+                db,
+                """
+                UPDATE account_tokens SET delivery_state = :state
+                WHERE id = :id AND delivery_attempt = :attempt AND revoked_at IS NULL
+                """,
+                id=operation_id,
+                attempt=attempt,
+                state="sent" if result is Delivery.SENT else "failed",
+            )
+
+    if result is not Delivery.SENT:
+        logger.warning("Verification email delivery %s for job %s", result.value, job.id)
+    if result in (Delivery.RETRY, Delivery.UNKNOWN):
+        raise DeliveryRetry from None
+
+
+def register_verification_mail(app: App, settings: Settings):
+    @app.task(
+        name="identity.verification_mail",
+        queue="security_mail",
+        pass_context=True,
+        retry=MailRetryStrategy(),
+    )
+    async def verification_mail(context: JobContext, operation_id: str, deadline: str) -> None:
+        engine = create_database_engine(settings)
+        try:
+            await deliver(async_sessionmaker(engine), settings, context.job, UUID(operation_id))
+        finally:
+            await engine.dispose()
+
+    return verification_mail

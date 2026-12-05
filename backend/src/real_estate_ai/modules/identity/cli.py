@@ -1,7 +1,5 @@
 import asyncio
-import os
 import sys
-import tempfile
 import warnings
 from getpass import GetPassWarning, getpass
 from pathlib import Path
@@ -12,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 
+from .markers import MarkerConflict, publish_marker, sync_directory
 from .repositories import audit, execute, one
 from .security import HASHER, canonical_email, new_password
 
@@ -22,46 +21,11 @@ class BootstrapConflict(Exception):
     pass
 
 
-def sync_directory(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def publish_first_marker(directory: Path, account: UUID, change: UUID) -> None:
-    import fcntl
-
-    marker = directory / str(account)
-    lock = directory / f"{account}.lock"
-    payload = f"{account} {change}\n"
-    with lock.open("a", encoding="ascii") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
-        if marker.exists():
-            with marker.open("r", encoding="ascii") as current:
-                if current.read() != payload:
-                    raise BootstrapConflict("Security marker has a different change ID")
-                os.fsync(current.fileno())
-            sync_directory(directory)
-            return
-        temp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                dir=directory,
-                encoding="ascii",
-                mode="w",
-                delete=False,
-            ) as temp:
-                temp_path = Path(temp.name)
-                temp.write(payload)
-                temp.flush()
-                os.fsync(temp.fileno())
-            os.replace(temp_path, marker)
-            sync_directory(directory)
-        finally:
-            if temp_path is not None:
-                temp_path.unlink(missing_ok=True)
+    try:
+        publish_marker(directory, account, change, None)
+    except MarkerConflict as error:
+        raise BootstrapConflict(str(error)) from error
 
 
 async def lock_admin(db: AsyncSession) -> None:
@@ -137,8 +101,8 @@ def main() -> int:
     if sys.platform != "linux" or len(sys.argv) != 1 or not sys.stdin.isatty():
         print("Run first-admin in an interactive Linux terminal.", file=sys.stderr)
         return 2
-    journal = Path(os.environ.get("REA_SECURITY_MARKER_DIR", "/app/security-ledger/markers"))
     try:
+        journal = Settings.from_environment().security_marker_dir
         sync_directory(journal)
         email = canonical_email(input("Admin email: "))
         with warnings.catch_warnings():

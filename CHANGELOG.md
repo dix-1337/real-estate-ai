@@ -23,6 +23,8 @@
   email, privacy, and the planned verification scenarios.
 - PostgreSQL-backed account and guest sessions, Argon2id sign-in, same-origin
   CSRF checks, private profile rendering, and an interactive first Admin command.
+- Client registration and one-time email verification with asynchronous Mailpit
+  delivery, resend, and persisted security markers.
 
 ### Changed
 

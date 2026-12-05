@@ -15,6 +15,7 @@ from real_estate_ai.infrastructure.queue import (
     recover_stalled_jobs,
 )
 from real_estate_ai.modules.identity.tasks import register_identity_tasks
+from real_estate_ai.modules.identity.verification_mail import register_verification_mail
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ def main() -> None:
     logging.basicConfig(level=settings.log_level, format="%(message)s")
     app = create_queue(settings)
     register_identity_tasks(app, settings)
+    register_verification_mail(app, settings)
     asyncio.run(run_worker(app), loop_factory=database_loop_factory)
 
 

@@ -87,6 +87,11 @@ services:
     environment:
       <<: *db-environment
       REA_BACKEND_LOG_LEVEL: ${REA_BACKEND_LOG_LEVEL:-INFO}
+      REA_IDENTITY_ORIGIN: ${REA_IDENTITY_ORIGIN:-http://127.0.0.1:${REA_FRONTEND_PORT:-3000}}
+      REA_IDENTITY_SECURE: ${REA_IDENTITY_SECURE:-false}
+      REA_IDENTITY_RATE_KEY: ${REA_IDENTITY_RATE_KEY:-local-development-rate-key-only}
+      REA_SMTP_HOST: mailpit
+      REA_SMTP_PORT: 1025
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -95,6 +100,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    command: ["--max-age", "24h"]
     ports:
       - "127.0.0.1:${REA_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${REA_MAILPIT_PORT:-8025}:8025"

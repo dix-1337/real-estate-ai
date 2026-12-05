@@ -4,6 +4,7 @@ import binascii
 import hashlib
 import secrets
 import unicodedata
+from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from gzip import open as gzip_open
 from pathlib import Path
@@ -83,24 +84,40 @@ class PasswordVerifier:
         self._dummy = await asyncio.to_thread(HASHER.hash, secrets.token_urlsafe(32))
 
     async def verify(self, stored: str | None, password: str) -> tuple[bool, str | None]:
+        return await self._submit(self._verify_password, stored, password)
+
+    async def hash(self, password: str) -> str:
+        return await self._submit(self._hash_password, password)
+
+    async def _submit[T, **P](
+        self, work: Callable[P, Awaitable[T]], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         if self._admitted >= 10:
             raise KdfBusy
         self._admitted += 1
         # The task owns its slot until the thread exits, including after client cancellation.
-        task = asyncio.create_task(self._run(stored, password))
+        task = asyncio.create_task(self._run(work, *args, **kwargs))
         return await asyncio.shield(task)
 
-    async def _run(self, stored: str | None, password: str) -> tuple[bool, str | None]:
+    async def _run[T, **P](
+        self, work: Callable[P, Awaitable[T]], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         try:
             async with self._running:
-                try:
-                    encoded = password.encode("utf-8")
-                except UnicodeEncodeError:
-                    stored = None
-                    encoded = b"invalid input"
-                valid, updated = await asyncio.to_thread(
-                    _verify, stored or self._dummy, encoded, rehash=stored is not None
-                )
-                return valid and stored is not None, updated
+                return await work(*args, **kwargs)
         finally:
             self._admitted -= 1
+
+    async def _verify_password(self, stored: str | None, password: str) -> tuple[bool, str | None]:
+        try:
+            encoded = password.encode("utf-8")
+        except UnicodeEncodeError:
+            stored = None
+            encoded = b"invalid input"
+        valid, updated = await asyncio.to_thread(
+            _verify, stored or self._dummy, encoded, rehash=stored is not None
+        )
+        return valid and stored is not None, updated
+
+    async def _hash_password(self, password: str) -> str:
+        return await asyncio.to_thread(HASHER.hash, password)

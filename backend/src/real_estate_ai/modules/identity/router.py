@@ -11,7 +11,17 @@ from starlette.requests import ClientDisconnect
 from real_estate_ai.problems import Problem, problem_response
 
 from .public import IdentityError
-from .schemas import AccountProfile, EmptyBody, LoginBody, SessionContext
+from .registration import Registration
+from .schemas import (
+    Accepted,
+    AccountProfile,
+    EmptyBody,
+    LoginBody,
+    RegisterBody,
+    ResendVerificationBody,
+    SessionContext,
+    VerifyEmailBody,
+)
 from .security import KdfBusy, canonical_email
 from .services import Cookies, Identity
 
@@ -108,6 +118,17 @@ def identity(request: Request) -> Identity:
     return request.app.state.identity
 
 
+def registration(request: Request) -> Registration:
+    return request.app.state.registration
+
+
+def validated_email(email: str) -> str:
+    try:
+        return canonical_email(email)
+    except ValueError as error:
+        raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR") from error
+
+
 error_responses = {
     code.value: {
         "description": code.phrase,
@@ -138,14 +159,10 @@ async def bootstrap(request: Request, response: Response, body: EmptyBody) -> Se
 
 @router.post("/login")
 async def login(request: Request, response: Response, body: LoginBody) -> SessionContext:
-    try:
-        email = canonical_email(body.email)
-    except ValueError as error:
-        raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR") from error
     result = await identity(request).login(
         cookies(request),
         peer(request),
-        email,
+        validated_email(body.email),
         body.password.get_secret_value(),
         csrf_header(request),
         request.state.trace_id,
@@ -171,3 +188,38 @@ async def logout(request: Request, body: EmptyBody) -> Response:
 @router.get("/me")
 async def me(request: Request) -> AccountProfile:
     return await identity(request).me(cookies(request), peer(request))
+
+
+@router.post("/register", status_code=202)
+async def register(request: Request, body: RegisterBody) -> Accepted:
+    await registration(request).register(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        validated_email(body.email),
+        body.password.get_secret_value(),
+        body.consent_version,
+        request.state.trace_id,
+    )
+    return Accepted()
+
+
+@router.post("/resend-verification", status_code=202)
+async def resend_verification(request: Request, body: ResendVerificationBody) -> Accepted:
+    await registration(request).resend(
+        cookies(request), csrf_header(request), peer(request), validated_email(body.email)
+    )
+    return Accepted()
+
+
+@router.post("/verify-email", status_code=204)
+async def verify_email(request: Request, body: VerifyEmailBody) -> Response:
+    await registration(request).verify(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        body.token.get_secret_value(),
+        body.password.get_secret_value(),
+        request.state.trace_id,
+    )
+    return Response(status_code=204)

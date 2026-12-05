@@ -150,6 +150,23 @@ async def resolve_actor(
     return CurrentSession(actor, bytes(row.csrf_token), account)
 
 
+async def resolve_login_session(
+    db: AsyncSession,
+    cookies: Cookies,
+    csrf: str | None,
+    *,
+    accounts: dict[UUID, RowMapping] | None = None,
+) -> CurrentSession:
+    current = await resolve_actor(db, cookies, accounts=accounts, touch=False)
+    if current is None and cookies.auth is not None:
+        # Bootstrap can establish a guest while a stale auth cookie remains in the browser.
+        current = await resolve_actor(db, Cookies(None, cookies.guest), touch=False)
+    if current is None:
+        raise IdentityError(HTTPStatus.FORBIDDEN, "CSRF_FAILED")
+    current.require_csrf(csrf)
+    return current
+
+
 async def revalidate_actor(db: AsyncSession, actor: Actor) -> None:
     """Check a server-derived actor under locks inside the caller's transaction."""
     account = None
@@ -287,10 +304,7 @@ class Identity:
     ) -> SessionResult:
         await self.rate.consume(Bucket("login.peer", peer, 50, 900))
         async with self.sessions.begin() as db:
-            current = await resolve_actor(db, cookies, touch=False)
-            if current is None:
-                raise IdentityError(HTTPStatus.FORBIDDEN, "CSRF_FAILED")
-            current.require_csrf(csrf)
+            await resolve_login_session(db, cookies, csrf)
             snapshot = await one(db, "SELECT * FROM accounts WHERE email = :email", email=email)
 
         reservation = await self.rate.consume(Bucket("login.email", email, 5, 900))
@@ -322,10 +336,7 @@ class Identity:
                 or account.password_hash != snapshot.password_hash
             ):
                 raise IdentityError(*INVALID_LOGIN)
-            current = await resolve_actor(db, cookies, accounts=accounts, touch=False)
-            if current is None:
-                raise IdentityError(HTTPStatus.FORBIDDEN, "CSRF_FAILED")
-            current.require_csrf(csrf)
+            current = await resolve_login_session(db, cookies, csrf, accounts=accounts)
             await revoke(db, current.actor)
             if current.actor.kind == "account" and cookies.guest is not None:
                 guest = await resolve_actor(db, Cookies(None, cookies.guest), touch=False)

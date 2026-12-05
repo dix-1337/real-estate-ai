@@ -63,7 +63,7 @@ def new_password(value: str) -> str:
     return password
 
 
-def _verify(password_hash: str, password: str, *, rehash: bool) -> tuple[bool, str | None]:
+def _verify(password_hash: str, password: bytes, *, rehash: bool) -> tuple[bool, str | None]:
     try:
         HASHER.verify(password_hash, password)
     except VerifyMismatchError:
@@ -93,8 +93,13 @@ class PasswordVerifier:
     async def _run(self, stored: str | None, password: str) -> tuple[bool, str | None]:
         try:
             async with self._running:
+                try:
+                    encoded = password.encode("utf-8")
+                except UnicodeEncodeError:
+                    stored = None
+                    encoded = b"invalid input"
                 valid, updated = await asyncio.to_thread(
-                    _verify, stored or self._dummy, password, rehash=stored is not None
+                    _verify, stored or self._dummy, encoded, rehash=stored is not None
                 )
                 return valid and stored is not None, updated
         finally:

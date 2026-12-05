@@ -2,7 +2,8 @@ import asyncio
 import os
 import sys
 import tempfile
-from getpass import getpass
+import warnings
+from getpass import GetPassWarning, getpass
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -140,12 +141,19 @@ def main() -> int:
     try:
         sync_directory(journal)
         email = canonical_email(input("Admin email: "))
-        password = new_password(getpass("Password: "))
-        if password != new_password(getpass("Confirm password: ")):
-            raise ValueError("Passwords differ")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", GetPassWarning)
+            password = new_password(getpass("Password: "))
+            if password != new_password(getpass("Confirm password: ")):
+                raise ValueError("Passwords differ")
         created = asyncio.run(
             run(journal, email, HASHER.hash(password)), loop_factory=database_loop_factory
         )
+    except GetPassWarning:
+        print(
+            "Cannot guarantee hidden password input. Use an interactive terminal.", file=sys.stderr
+        )
+        return 2
     except BootstrapConflict as error:
         print(str(error), file=sys.stderr)
         return 1

@@ -105,3 +105,84 @@ test("SPK-07 isolates SSR and rejects old guest and revoked account tokens", asy
     await Promise.all([a.close(), b.close()]);
   }
 });
+
+for (const mode of ["disabled", "blocked"] as const) {
+  test(`native sign-in submission keeps credentials out of requests with scripts ${mode}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: mode !== "disabled" });
+    try {
+      const page = await context.newPage();
+      if (mode === "blocked") await page.route("**/_next/**", (route) => route.abort());
+      await page.goto("/login");
+      const [submission] = await Promise.all([
+        page.waitForRequest((request) => new URL(request.url()).pathname === "/login"),
+        page.locator("form").evaluate((form: HTMLFormElement, values) => {
+          form.querySelector<HTMLInputElement>('input[autocomplete="username"]')!.value = values.email;
+          form.querySelector<HTMLInputElement>('input[type="password"]')!.value = values.password;
+          form.submit();
+        }, { email: accountA, password }),
+      ]);
+      expect(new URL(submission.url()).search).toBe("");
+      expect(submission.method()).toBe("POST");
+      expect(submission.postData() ?? "").not.toMatch(/password|email/);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("a bootstrap response delivered after login cannot discard the new auth cookie", async ({
+  page, context, request, baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  // A stale local cookie with an ID that PostgreSQL has never issued.
+  await context.addCookies([{ name: "rea_session", value: "A".repeat(43), url: origin }]);
+  await page.goto("/");
+  const bootstrapSent = Promise.withResolvers<void>();
+  const releaseBootstrap = Promise.withResolvers<void>();
+  await page.route(authPath + "/bootstrap", async (route) => {
+    try {
+      const response = await request.post(route.request().url(), {
+        data: {},
+        headers: await route.request().allHeaders(),
+      });
+      expect(response.status()).toBe(200);
+      expect((await response.json()).kind).toBe("guest");
+      bootstrapSent.resolve();
+      await releaseBootstrap.promise;
+      await route.fulfill({ response });
+    } catch (error) {
+      bootstrapSent.reject(error);
+      throw error;
+    }
+  }, { times: 1 });
+  const slow = page.evaluate(async (path) => {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return { status: response.status, csrf: (await response.json()).csrf_token };
+  }, authPath + "/bootstrap");
+
+  try {
+    await bootstrapSent.promise;
+    const { cookie } = await signIn(context, origin, accountA);
+    expect((await context.request.get(authPath + "/me")).status()).toBe(200);
+    releaseBootstrap.resolve();
+    const lateGuest = await slow;
+    expect(lateGuest.status).toBe(200);
+    const retained = (await context.cookies()).find((current) => current.name === "rea_session");
+    expect(retained?.value === cookie.value).toBe(true);
+    const me = await context.request.get(authPath + "/me");
+    expect(me.status()).toBe(200);
+    expect((await me.json()).email).toBe(accountA);
+    const wrongContext = await context.request.post(authPath + "/login", {
+      data: { email: accountA, password },
+      headers: { Origin: origin, "X-CSRF-Token": lateGuest.csrf },
+    });
+    expect(wrongContext.status()).toBe(403);
+  } finally {
+    releaseBootstrap.resolve();
+    await slow.catch(() => undefined);
+  }
+});

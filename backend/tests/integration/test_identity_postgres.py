@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -11,7 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import database_loop_factory
 from real_estate_ai.main import create_app
-from real_estate_ai.modules.identity import cli
+from real_estate_ai.modules.identity import cli, security
 from real_estate_ai.modules.identity.repositories import execute, one, server_time
 from real_estate_ai.modules.identity.security import HASHER, token_digest
 from real_estate_ai.modules.identity.services import CLIENT_IDLE
@@ -187,8 +188,10 @@ def test_rotation_revoke_expiry_and_fail_closed(migrated):
             assert (await other.get(PATH + "/me")).status_code == 401
             invalid = other.cookies["rea_session"]
             context = await guest(other)
-            assert "rea_session" not in other.cookies
+            assert other.cookies["rea_session"] == invalid
+            assert (await other.get(PATH + "/me")).status_code == 401
             assert (await login(other, context)).status_code == 200
+            assert other.cookies["rea_session"] != invalid
             async with sessions.begin() as db:
                 await execute(
                     db,
@@ -224,6 +227,43 @@ def test_rotation_revoke_expiry_and_fail_closed(migrated):
                     )
                     is None
                 )
+
+    run(exercise())
+
+
+def test_unpaired_surrogate_uses_dummy_kdf_for_any_account(migrated, monkeypatch):
+    async def exercise():
+        app = create_app(migrated)
+        calls = []
+        verify = security._verify
+
+        def record(password_hash, password, *, rehash):
+            calls.append((password_hash, rehash))
+            return verify(password_hash, password, rehash=rehash)
+
+        monkeypatch.setattr(security, "_verify", record)
+        async with app.router.lifespan_context(app), client(app) as http:
+            await insert_account(app.state.db_sessions, HASHER.hash(PASSWORD))
+            csrf = await guest(http)
+            replies = []
+            for email in (EMAIL, "identity-absent@example.com"):
+                replies.append(
+                    await http.post(
+                        PATH + "/login",
+                        content=json.dumps({"email": email, "password": "\ud800" + PASSWORD}),
+                        headers={
+                            **ORIGIN,
+                            "X-CSRF-Token": csrf,
+                            "Content-Type": "application/json",
+                        },
+                    )
+                )
+            assert [reply.status_code for reply in replies] == [401, 401]
+            for reply in replies:
+                assert reply.json()["code"] == "INVALID_CREDENTIALS"
+                assert not reply.headers.get_list("set-cookie")
+                assert PASSWORD not in reply.text
+            assert calls == [(app.state.identity.passwords._dummy, False)] * 2
 
     run(exercise())
 

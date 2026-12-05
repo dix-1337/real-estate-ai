@@ -1,11 +1,14 @@
 import asyncio
 import threading
+import warnings
 from contextlib import suppress
+from getpass import GetPassWarning
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
-from real_estate_ai.modules.identity import security
+from real_estate_ai.modules.identity import cli, security
 from real_estate_ai.modules.identity.public import (
     Actor,
     IdentityError,
@@ -29,6 +32,44 @@ def test_password_policy_and_canonical_email():
     for invalid in ("a..b@example.com", "юзер@example.com", "user@example.com\nsubject:"):
         with pytest.raises(ValueError):
             security.canonical_email(invalid)
+
+
+@pytest.mark.parametrize("warning_prompt", [1, 2])
+def test_admin_cli_stops_before_echoed_password_input(monkeypatch, capsys, warning_prompt):
+    prompts = []
+    echoed = []
+    changes = []
+
+    def prompt(message):
+        prompts.append(message)
+        if len(prompts) == warning_prompt:
+            warnings.warn("Can not control echo on the terminal.", GetPassWarning, stacklevel=2)
+            echoed.append(message)
+        return "synthetic rooftop snowcap"
+
+    async def create_admin(*args):
+        changes.append(args)
+        return True
+
+    monkeypatch.setattr(
+        cli,
+        "sys",
+        SimpleNamespace(
+            platform="linux",
+            argv=["cli"],
+            stdin=SimpleNamespace(isatty=lambda: True),
+            stderr=cli.sys.stderr,
+        ),
+    )
+    monkeypatch.setattr(cli, "sync_directory", lambda path: None)
+    monkeypatch.setattr(cli, "input", lambda message: "first-admin@example.com", raising=False)
+    monkeypatch.setattr(cli, "getpass", prompt)
+    monkeypatch.setattr(cli, "run", create_admin)
+
+    assert cli.main() == 2
+    assert len(prompts) == warning_prompt
+    assert not echoed and not changes
+    assert "hidden password input" in capsys.readouterr().err.lower()
 
 
 def test_random_token_encoding_and_default_deny():

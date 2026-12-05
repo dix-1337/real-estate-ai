@@ -380,6 +380,10 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Acceptance:** Локально подтверждены вход/выход, границы TTL, отзыв и ротация, deny by default, Origin/CSRF, изоляция HTML/RSC, forwarding cookie и разделение guest/account. Использование Secure проверено по атрибутам. TLS end-to-end относится к фазе B. Для DONE требуются независимое ревью, приёмка владельца, CI и merge.
 
+**Исправления ревью (2026-12-05, база `582b7ff`).** Форма входа блокирует поля до гидратации и использует POST для нативной отправки. Пароль с непарным суррогатом проходит dummy Argon2id и получает общий 401. Запоздалый bootstrap сохраняет новую auth cookie в Chromium. Владелец согласовал уточнение [IDENTITY §5.3](docs/design/IDENTITY.md#53-csrf-proxy-и-ssr). CLI прерывает ввод при `GetPassWarning` на первом вводе и подтверждении. Дефекты воспроизведены целевыми тестами на базе, регрессии закреплены в backend и Chromium E2E.
+
+**Регрессия исправлений.** `uv run --locked pytest --cov=real_estate_ai --cov-branch` — 20 passed и 82% покрытия. `npm test` — 7 passed. `npm run test:e2e` против production Compose — 8 passed. Ruff, lint, typecheck, OpenAPI drift, Compose build и повторный интерактивный запуск CLI в Linux PTY прошли.
+
 #### IDN-03 — Client Registration & Email Verification
 
 **Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  

@@ -128,13 +128,11 @@ router = APIRouter(prefix="/api/v1/auth", route_class=IdentityRoute, responses=e
 
 @router.post("/bootstrap")
 async def bootstrap(request: Request, response: Response, body: EmptyBody) -> SessionContext:
-    supplied = cookies(request)
-    result = await identity(request).bootstrap(supplied, peer(request))
-    auth, guest = cookie_names(request)
+    result = await identity(request).bootstrap(cookies(request), peer(request))
+    _, guest = cookie_names(request)
     if result.token is not None:
         response.set_cookie(guest, result.token, max_age=result.max_age, **cookie_options(request))
-    if supplied.auth is not None and result.session.actor.kind == "guest":
-        response.delete_cookie(auth, **cookie_options(request))
+    # A delayed bootstrap response must never overwrite an auth cookie issued by login.
     return result.session.context()
 
 

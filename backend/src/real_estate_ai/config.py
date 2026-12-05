@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from os import getenv
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, model_validator
+
+LOCAL_RATE_KEY = "local-development-rate-key-only"
 
 
 class Settings(BaseModel):
@@ -18,6 +21,32 @@ class Settings(BaseModel):
     s3_endpoint: HttpUrl = HttpUrl("http://127.0.0.1:8333")
     s3_access_key: SecretStr = Field(default=SecretStr("rea_dev"), min_length=1)
     s3_secret_key: SecretStr = Field(default=SecretStr("rea_dev_only"), min_length=1)
+    identity_origin: str = "http://127.0.0.1:3000"
+    identity_secure: bool = False
+    identity_rate_key: SecretStr = SecretStr(LOCAL_RATE_KEY)
+
+    @model_validator(mode="after")
+    def validate_identity(self) -> Settings:
+        origin = urlsplit(self.identity_origin)
+        expected_scheme = "https" if self.identity_secure else "http"
+        if (
+            origin.scheme != expected_scheme
+            or not origin.hostname
+            or origin.username is not None
+            or origin.path
+            or self.identity_origin != f"{expected_scheme}://{origin.netloc}"
+            or (
+                not self.identity_secure
+                and origin.hostname not in {"127.0.0.1", "localhost", "::1"}
+            )
+        ):
+            raise ValueError("Invalid Identity origin")
+        if origin.port == 0:
+            raise ValueError("Invalid Identity port")
+        rate_key = self.identity_rate_key.get_secret_value()
+        if len(rate_key.encode()) < 24 or (self.identity_secure and rate_key == LOCAL_RATE_KEY):
+            raise ValueError("Invalid Identity rate limit key")
+        return self
 
     @classmethod
     def from_environment(cls) -> Settings:
@@ -38,5 +67,9 @@ class Settings(BaseModel):
                 "s3_secret_key": getenv(
                     "REA_S3_SECRET_KEY", defaults.s3_secret_key.get_secret_value()
                 ),
+                "identity_origin": getenv("REA_IDENTITY_ORIGIN")
+                or f"http://127.0.0.1:{getenv('REA_FRONTEND_PORT') or '3000'}",
+                "identity_secure": getenv("REA_IDENTITY_SECURE", "false"),
+                "identity_rate_key": getenv("REA_IDENTITY_RATE_KEY", LOCAL_RATE_KEY),
             }
         )

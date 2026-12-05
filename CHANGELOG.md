@@ -21,6 +21,8 @@
   OpenAPI drift, Chromium smoke, and security scans.
 - Identity detailed design covering accounts, sessions, access rules, security
   email, privacy, and the planned verification scenarios.
+- PostgreSQL-backed account and guest sessions, Argon2id sign-in, same-origin
+  CSRF checks, private profile rendering, and an interactive first Admin command.
 
 ### Changed
 

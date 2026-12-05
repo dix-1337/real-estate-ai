@@ -39,6 +39,16 @@ retain the database and object storage volumes. Inspect local test emails in
 [Mailpit](http://127.0.0.1:8025/). See the [local deployment guide](docs/DEPLOYMENT.md)
 for queue operations and S3 backup and restore.
 
+To create the first local Admin, run the interactive command after migrations
+and then sign in at [the login page](http://127.0.0.1:3000/login).
+
+```sh
+docker compose run --rm backend /app/.venv/bin/python -m real_estate_ai.modules.identity.cli
+```
+
+See the [Identity deployment notes](docs/DEPLOYMENT.md#identity) for the exact
+origin, cookie mode, and security ledger settings.
+
 For hybrid development, start the data services with
 `docker compose up -d --build --wait postgres object-storage mailpit`, then run these PowerShell
 commands from the repository root. Use `../.env` if you configured overrides.
@@ -76,8 +86,9 @@ another port. For a custom standalone build, set the same backend origin
 at build time (the rewrite destination) and runtime (server rendering).
 The Compose image uses `http://backend:8000` in both places.
 
-With the stack running, install Chromium once and run the smoke tests
-from `frontend`. Set `REA_E2E_ORIGIN` if you use a different frontend port.
+Install Chromium once from `frontend`. Run the smoke tests against a
+[dedicated E2E stack with synthetic accounts](docs/TESTING.md#локальный-прогон).
+Set `REA_E2E_ORIGIN` if you use a different frontend port.
 
 ```sh
 npx playwright install chromium

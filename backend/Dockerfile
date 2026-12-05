@@ -9,6 +9,7 @@ RUN uv sync --locked --no-dev --no-cache
 COPY src ./src
 COPY alembic.ini ./
 COPY migrations ./migrations
+RUN install -d -o 10001 -g 10001 -m 0700 /app/security-ledger /app/security-ledger/markers
 
 USER 10001:10001
 EXPOSE 8000

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ru } from "@/shared/i18n/ru";
 import { Card } from "@/shared/ui/card";
 
@@ -13,6 +15,7 @@ export function HomePage({ initiallyReady }: { initiallyReady: boolean }) {
         <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
           {description}
         </p>
+        <Link className="mt-4 inline-block underline" href="/login">Войти</Link>
       </div>
       <section aria-labelledby="status-title">
         <Card className="border-t-4 border-accent p-5 sm:p-6">

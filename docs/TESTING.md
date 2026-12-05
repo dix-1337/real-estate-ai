@@ -63,6 +63,23 @@ OpenAPI drift и Chromium smoke запускаются после readiness Comp
 Для изолированного smoke используйте `--env-file .env.example -p <test-project>`
 и свободные loopback-порты. Передавайте адрес backend в `run check`,
 а origin frontend при необходимости через `REA_E2E_ORIGIN`.
+
+Identity E2E использует два синтетических Client. Установите
+`REA_DB_NAME=real_estate_e2e` до запуска отдельного проекта Compose. После
+readiness выполните из корня (PowerShell):
+
+```powershell
+Get-Content -Raw backend/tests/seed_identity_e2e.py |
+  docker compose --env-file .env.example -p <test-project> exec -T backend /app/.venv/bin/python -
+npm --prefix frontend run test:e2e
+```
+
+В Bash передайте в ту же команду `exec -T` файл через перенаправление stdin.
+Фикстура проверяет имя базы, миграция должна быть уже применена.
+При запуске браузерных тестов против `next dev` установите
+`REA_E2E_NEXT_DEV=1`. Next в dev принудительно отправляет `no-store`.
+Production smoke дополнительно проверяет директиву `private`.
+
 Для npm audit и pip-audit можно повторить шаг из корня в Bash с `jq`:
 
 ```sh

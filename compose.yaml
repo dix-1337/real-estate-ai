@@ -106,6 +106,8 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      REA_IDENTITY_SECURE: ${REA_IDENTITY_SECURE:-false}
     depends_on:
       backend:
         condition: service_healthy
@@ -130,9 +132,14 @@ services:
     environment:
       <<: *db-environment
       REA_BACKEND_LOG_LEVEL: ${REA_BACKEND_LOG_LEVEL:-INFO}
+      REA_IDENTITY_ORIGIN: ${REA_IDENTITY_ORIGIN:-http://127.0.0.1:${REA_FRONTEND_PORT:-3000}}
+      REA_IDENTITY_SECURE: ${REA_IDENTITY_SECURE:-false}
+      REA_IDENTITY_RATE_KEY: ${REA_IDENTITY_RATE_KEY:-local-development-rate-key-only}
       REA_S3_ENDPOINT: http://object-storage:8333
       REA_S3_ACCESS_KEY: ${REA_S3_ACCESS_KEY:-rea_dev}
       REA_S3_SECRET_KEY: ${REA_S3_SECRET_KEY:-rea_dev_only}
+    volumes:
+      - security-ledger:/app/security-ledger
     depends_on:
       object-storage:
         condition: service_healthy
@@ -152,6 +159,7 @@ services:
 volumes:
   pgdata:
   objectdata:
+  security-ledger:
 
 networks:
   storage:

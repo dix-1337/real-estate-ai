@@ -252,3 +252,74 @@ Compose-проект, новые тома, `.env.example` и PostgreSQL на п�
 платных ключей. Измерения на 50 активных пользователей и 1 000+ объектов
 остаются в QLT-07. Повторить SPK-06 в A07 и A08 с измерением AI и
 retrieval, включая влияние на каталог и память процессов с embeddings.
+
+## SPK-07 — Sessions, Cookies, CSRF & Next SSR
+
+**Статус:** IN_PROGRESS. Локальные проверки IDN-02 выполнены, впереди
+независимое ревью и CI. Повтор для SSE запланирован в AIC-04.
+[План эксперимента](design/IDENTITY.md#11-spk-07--sessions-cookies-csrf--next-ssr).
+
+**Среда.** Foundation на `a1d8b1a`, проверенная реализация `215965f`.
+Windows 11 и Docker Desktop с Linux
+containers, Docker Engine 29.7.2, Compose 5.4.0, PostgreSQL 17.12,
+Python 3.14.10, Next.js 16.4.6, Node 24.22.3 и Playwright 1.65.1 Chromium.
+В изолированных PostgreSQL и Compose использовались синтетические
+аккаунты. Фикстура эксперимента проверяла rewrite Foundation с помощью
+минимального FastAPI и защищённого SSR, а готовый срез проверялся штатными тестами.
+
+| Критерий | Наблюдение |
+| --- | --- |
+| SPK-07-01 | В Chromium bootstrap создал HttpOnly guest cookie. Login вернул две отдельные строки Set-Cookie через Next, выдал auth cookie и удалил guest. Идентификаторы недоступны через document.cookie. Политика HTTPS проверена отдельно по атрибутам обеих cookie. |
+| SPK-07-02 | Два browser context без JS получили только свой профиль. Probe проверил передачу только auth cookie, навигацию RSC, Back, reload и no-store. Production Next отдаёт также private. Next dev переписывает HTML Cache-Control в no-store. |
+| SPK-07-03 | Отклонены отсутствующий, чужой и null Origin, неверный и чужой CSRF. Guest POST logout и доступ к /auth/me отклонены. Валидный Origin и текущий CSRF разрешили login и logout. |
+| SPK-07-04 | Login сменил guest/auth ID и CSRF. Повтор старых токенов отклонён. Logout и изменение версии полномочий видны второму backend с общей PostgreSQL. Отдельная сессия осталась действительна после logout. |
+| SPK-07-05 | Absolute и idle expiry не возобновились при replay. Параллельное чтение сохранило монотонный last_seen. При недоступной БД защищённый запрос вернул 503 RFC 9457. |
+| SPK-07-06 | Foundation rewrite оставлен. Uvicorn игнорирует forwarded headers. В Compose и hybrid dev смена присланных X-Forwarded-For/Host/Proto не меняла результат Origin и общий TCP peer bucket, после заполнения получен 429 с Retry-After. |
+| SPK-07-07 | Test-only DELETE с JSON прошёл real HTTP через Next, OpenAPI объявил requestBody, openapi-typescript 7.13.0 сгенерировал тип. Отклонённый запрос вернул безопасный RFC 9457. |
+
+**Проверки.** Production Compose и hybrid dev прошли
+`npm run test:e2e` по 5 тестов. Для hybrid установлен
+`REA_E2E_NEXT_DEV=1`. Постоянные сценарии отражены в
+[Chromium E2E](../frontend/e2e/identity.e2e.ts) и
+[PostgreSQL integration](../backend/tests/integration/test_identity_postgres.py).
+Временный probe запускался через Uvicorn с `--no-proxy-headers`,
+`docker compose up --build -d`, `node build/spk07/browser.mjs`,
+`python build/spk07/db_probe.py` и `openapi-typescript`.
+Реальная TLS-проверка отложена до B согласно плану. Атрибуты `Secure`,
+`HttpOnly`, host-only `Path=/`, имена `__Host-*` и `SameSite=Lax`
+проверяются на настройке HTTPS origin в integration.
+
+### IDN-02 — Argon2id и blocklist
+
+Одноразовый запуск `docker compose run --no-deps --rm` на образе backend
+с `uv run --no-project --no-build --with argon2-cffi==25.1.0 --with argon2-cffi-bindings==26.2.0`.
+Один процесс с 16 доступными CPU, Docker VM с 7,35 GiB RAM. По 24 операции
+на режим после начального hash/verify. KDF вынесен из event loop в потоки.
+Профиль RFC_9106_LOW_MEMORY, 64 MiB, t=3, p=4, salt 16 B, digest 32 B.
+
+| Операция | p95 при 1 KDF | p95 при 2 KDF |
+| --- | ---: | ---: |
+| Hash | 53,8 мс | 77,7 мс |
+| Verify | 60,2 мс | 71,6 мс |
+
+Пиковый RSS процесса 158,8 MiB. При двух одновременных KDF
+p95 задержки таймера event loop составил 1,1 мс, максимум 2,1 мс.
+OOM не наблюдался. Применён исходный профиль и предел в 2 KDF
+одновременно с очередью до 8 на процесс и 503 при перегрузке.
+
+Владелец согласовал `argon2-cffi==25.1.0`, `email-validator==2.4.0`,
+`react-hook-form@7.92.0` и `zod@4.6.7` 2026-12-03.
+Изменения транзитивных зависимостей ограничены
+`argon2-cffi-bindings`, `cffi`, `dnspython` и `pycparser`.
+
+Локальный blocklist берётся из дистрибутива Django по коммиту
+`47fe39af56ecd0ad73b9c7562511015e96b91b80`. В архиве проверено 19 640
+строк списка распространённых паролей, собранного Royce Williams.
+SHA-256 архива
+`3c1baed62596de36860824eb3f436d5932d37ca8b06e59df78f5a44ec175afe4`.
+Лицензия BSD-3-Clause включена в репозиторий. При проверке нового пароля
+используется NFC и casefold для сравнения с полным значением. Хеш
+сохраняет регистр и пробелы нормализованного пароля.
+[Архив Django](https://github.com/django/django/blob/47fe39af56ecd0ad73b9c7562511015e96b91b80/django/contrib/auth/common-passwords.txt.gz)
+[Описание списка](https://docs.djangoproject.com/en/5.2/topics/auth/passwords/#django.contrib.auth.password_validation.CommonPasswordValidator)
+[Лицензия](../backend/src/real_estate_ai/modules/identity/DJANGO-LICENSE).

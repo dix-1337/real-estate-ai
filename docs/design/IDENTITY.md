@@ -246,7 +246,7 @@ OD-10: сроки и согласия выше применимы только �
 
 ## 11. SPK-07 — Sessions, Cookies, CSRF & Next SSR
 
-**Статус:** IN_PROGRESS. Локальные результаты IDN-02 зафиксированы в [SPK-07](../TECHNICAL_SPIKES.md#spk-07--sessions-cookies-csrf--next-ssr). Повтор SSE/revalidation в AIC-04. Проверять существующий same-origin путь FND-06, не заменять proxy заранее. Минимальный вертикальный срез с синтетическими аккаунтами/гостем и test-only guarded endpoint или фактическим `/auth/me`; переиспользовать успешные проверки в постоянных tests. Реальный PostgreSQL/Testcontainers, Compose production Next + hybrid dev, HTTPX/curl и Playwright Chromium; не только ASGI mocks. HTTPS cookie policy проверить на тестовом HTTPS origin или явно отложить реальную TLS-проверку до B (атрибуты/config проверяются в A).
+**Статус:** PASSED после успешного CI и merge IDN-02. Локальные результаты IDN-02 зафиксированы в [SPK-07](../TECHNICAL_SPIKES.md#spk-07--sessions-cookies-csrf--next-ssr). Повтор SSE/revalidation в AIC-04. Проверять существующий same-origin путь FND-06, не заменять proxy заранее. Минимальный вертикальный срез с синтетическими аккаунтами/гостем и test-only guarded endpoint или фактическим `/auth/me`; переиспользовать успешные проверки в постоянных tests. Реальный PostgreSQL/Testcontainers, Compose production Next + hybrid dev, HTTPX/curl и Playwright Chromium; не только ASGI mocks. HTTPS cookie policy проверить на тестовом HTTPS origin или явно отложить реальную TLS-проверку до B (атрибуты/config проверяются в A).
 
 | ID | Проверка / критерий |
 | --- | --- |

@@ -14,6 +14,7 @@ from real_estate_ai.infrastructure.queue import (
     create_queue,
     recover_stalled_jobs,
 )
+from real_estate_ai.modules.identity.tasks import register_identity_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,9 @@ async def run_worker(app: App) -> None:
 def main() -> None:
     settings = Settings.from_environment()
     logging.basicConfig(level=settings.log_level, format="%(message)s")
-    asyncio.run(run_worker(create_queue(settings)), loop_factory=database_loop_factory)
+    app = create_queue(settings)
+    register_identity_tasks(app, settings)
+    asyncio.run(run_worker(app), loop_factory=database_loop_factory)
 
 
 if __name__ == "__main__":

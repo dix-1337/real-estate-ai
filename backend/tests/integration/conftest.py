@@ -1,7 +1,9 @@
 import time
+from pathlib import Path
 
 import psycopg
 import pytest
+from alembic.config import Config
 from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 
@@ -10,6 +12,13 @@ from real_estate_ai.config import Settings
 DB_IMAGE = "real-estate-ai-postgres:17.12"
 TEST_DATABASE = "real_estate_test"
 TEST_PASSWORD = "test-only:@%"
+
+
+@pytest.fixture
+def migration_config(database):
+    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    config.attributes["settings"] = database
+    return config
 
 
 @pytest.fixture

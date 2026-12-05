@@ -1,9 +1,7 @@
 import asyncio
-from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -16,13 +14,6 @@ EXTENSIONS = text(
 )
 
 
-@pytest.fixture
-def migration_config(database):
-    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    config.attributes["settings"] = database
-    return config
-
-
 async def check_extensions(settings, *, installed):
     engine = create_database_engine(settings)
     try:
@@ -33,7 +24,7 @@ async def check_extensions(settings, *, installed):
             assert (await connection.execute(EXTENSIONS)).all() == expected
             if installed:
                 assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                    "0001"
+                    "0002"
                 )
     finally:
         await engine.dispose()

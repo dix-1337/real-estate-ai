@@ -17,6 +17,9 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.identity.router import router as identity_router
+from real_estate_ai.modules.identity.security import PasswordVerifier
+from real_estate_ai.modules.identity.services import Identity
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -40,6 +43,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         with closing(S3Storage(app.state.settings)) as storage:
             app.state.storage = storage
+            passwords = PasswordVerifier()
+            await passwords.start()
+            app.state.identity = Identity(
+                app.state.db_sessions,
+                passwords,
+                app.state.settings.identity_rate_key.get_secret_value(),
+            )
             app.state.ready = True
             yield
     finally:
@@ -63,6 +73,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception:
             # Logs and responses only contain fields chosen by the application.
             response = problem_response(request, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
+        if request.url.path.startswith("/api/v1/auth/"):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Robots-Tag"] = "noindex"
         response.headers["X-Trace-ID"] = trace_id
         level = logging.ERROR if response.status_code >= 500 else logging.INFO
         logger.log(
@@ -115,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return problem_response(request, HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE")
         return Health(status="ready")
 
+    app.include_router(identity_router)
     return app
 
 

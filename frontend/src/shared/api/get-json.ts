@@ -31,11 +31,15 @@ function mediaType(response: Response) {
 export async function getJson<Path extends JsonGetPath>(
   path: Path,
   origin = "",
+  cookie?: string,
 ): Promise<JsonResponses[Path]> {
   let response: Response;
   try {
     response = await fetch(origin + path, {
-      headers: { Accept: "application/json, application/problem+json" },
+      headers: {
+        Accept: "application/json, application/problem+json",
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
       cache: "no-store",
       credentials: "same-origin",
       redirect: "error",

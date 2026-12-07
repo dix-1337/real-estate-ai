@@ -3,12 +3,15 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from email.policy import SMTP
 from uuid import UUID, uuid4
 
 from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.retry import BaseRetryStrategy, RetryDecision
 from sqlalchemy import RowMapping
+from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from real_estate_ai.config import Settings
@@ -36,9 +39,17 @@ class DeliveryRetry(Exception):
 
 class MailRetryStrategy(BaseRetryStrategy):
     def get_retry_decision(self, *, exception: BaseException, job: Job) -> RetryDecision | None:
-        if not isinstance(
-            exception, (DeliveryRetry, WorkerHeartbeatExpired, TimeoutError)
-        ) or job.attempts >= len(RETRY_DELAYS):
+        retryable = (
+            DeliveryRetry,
+            WorkerHeartbeatExpired,
+            TimeoutError,
+            OperationalError,
+            DatabaseTimeout,
+        )
+        disconnected = isinstance(exception, DBAPIError) and exception.connection_invalidated
+        if not (isinstance(exception, retryable) or disconnected) or job.attempts >= len(
+            RETRY_DELAYS
+        ):
             return None
         retry_at = datetime.now(UTC) + timedelta(seconds=RETRY_DELAYS[job.attempts])
         if retry_at >= datetime.fromisoformat(job.task_kwargs["deadline"]):
@@ -101,7 +112,10 @@ async def deliver(
         now = await server_time(db)
         if (
             not current_verification(account, operation, now)
-            or account.pending_change_id is not None
+            or (
+                account.pending_change_id is not None
+                and account.pending_verification_id in (None, operation_id)
+            )
             or operation.delivery_attempt > job.attempts
             or operation.delivery_state == "sent"
         ):
@@ -131,13 +145,14 @@ async def deliver(
         recipient = account.email
 
     link = f"{settings.identity_origin}/verify-email#{raw}"
-    message = EmailMessage()
+    message = EmailMessage(policy=SMTP)
     message["From"] = SENDER
     message["To"] = recipient
     message["Subject"] = "Подтвердите Email в Real Estate AI"
     message.set_content(
         f"Откройте ссылку и введите пароль, заданный при регистрации:\n\n{link}\n\n"
-        "Если вы не регистрировались, проигнорируйте это письмо.\n"
+        "Если вы не регистрировались, проигнорируйте это письмо.\n",
+        cte="quoted-printable",
     )
     result = await asyncio.to_thread(
         send_local_email,

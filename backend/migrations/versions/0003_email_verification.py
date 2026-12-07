@@ -54,9 +54,11 @@ def upgrade() -> None:
 
     op.execute("""
         ALTER TABLE accounts ADD COLUMN pending_verification_id uuid,
+        ADD COLUMN pending_verification_previous_id uuid,
         ADD CONSTRAINT ck_accounts_pending_verification CHECK (
-            pending_verification_id IS NULL OR
-            (pending_change_id IS NOT NULL AND applied_change_id IS NOT NULL
+            (pending_verification_id IS NULL AND pending_verification_previous_id IS NULL) OR
+            (pending_verification_id IS NOT NULL AND pending_verification_previous_id IS NOT NULL
+                AND pending_change_id IS NOT NULL AND applied_change_id IS NOT NULL
                 AND status = 'pending' AND role = 'client')
         )
     """)
@@ -65,7 +67,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("""
         ALTER TABLE accounts DROP CONSTRAINT ck_accounts_pending_verification,
-        DROP COLUMN pending_verification_id
+        DROP COLUMN pending_verification_id, DROP COLUMN pending_verification_previous_id
     """)
     op.drop_table("security_mail_attempts")
     op.drop_index("ix_accounts_pending_expiry", table_name="accounts")

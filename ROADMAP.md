@@ -409,6 +409,11 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Frontend и контракты.** `npm --prefix frontend run test:e2e` — по 9 passed в production Compose и гибридном запуске Next.js на Windows с backend и worker в Compose. [Браузерный сценарий](frontend/e2e/registration.e2e.ts) проверяет письмо, удаление fragment, отсутствие автоматического входа и последующий вход Client. Ruff check/format, npm lint/typecheck, Vitest (7 passed) и OpenAPI drift прошли.
 - **Локальный diff.** `git diff --check`, `git diff --cached --check`, Gitleaks 8.30.0 по staged diff без находок. Независимое ревью и приёмка владельца фиксируются отдельно.
 
+**Исправления ревью (2026-12-07, проверенная Reviewer ревизия `8d67056`).** Восстановление регистрации после отката enqueue требует исходный пароль. После истечения прерванной верификации новая ссылка подтверждается с отдельным ID изменения. Перед активацией повторно проверяется гостевая сессия. Временный сбой PostgreSQL при фиксации результата SMTP обрабатывается стратегией повтора. Регрессии закреплены в [IDN-T02](backend/tests/integration/test_registration.py).
+
+- **Backend после исправлений.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 30 passed, 82% покрытия, включая PostgreSQL Testcontainers и миграции. Перед прогоном запущен остановленный Docker Desktop. Сбои из предыдущего кэша pytest не воспроизвелись. Причина прошлых сбоев не подтверждена без traceback.
+- **Проверки исправлений от 2026-12-05.** 10 целевых backend-тестов, 9 Chromium E2E в production Compose и OpenAPI drift прошли. На Linux-томе подтверждено восстановление с новой ссылкой до и после записи маркера. Повторное независимое ревью ожидается в отдельной сессии.
+
 #### IDN-04 — Password Recovery
 
 **Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  

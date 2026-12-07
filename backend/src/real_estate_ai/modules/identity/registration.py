@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
@@ -20,6 +21,23 @@ from .verification_mail import PURPOSE, VERIFY_TTL, current_verification, eligib
 
 CONSENT_VERSION = "local-demo-v1"
 INVALID_TOKEN = (HTTPStatus.UNPROCESSABLE_CONTENT, "INVALID_OR_EXPIRED_TOKEN")
+
+
+@dataclass(frozen=True, slots=True)
+class VerificationReservation:
+    change: UUID
+    previous: UUID
+    operation: UUID
+
+    @classmethod
+    def read(cls, account: RowMapping) -> VerificationReservation | None:
+        if account.pending_verification_id is None:
+            return None
+        return cls(
+            account.pending_change_id,
+            account.pending_verification_previous_id,
+            account.pending_verification_id,
+        )
 
 
 class Registration:
@@ -75,6 +93,18 @@ class Registration:
         await self.identity.rate.consume(Bucket("register.peer", peer, 5, 3600))
         async with self.sessions.begin() as db:
             guest = await self.guest(db, cookies, csrf)
+            reservation = await one(
+                db,
+                """
+                SELECT id, password_hash, pending_change_id FROM accounts
+                WHERE email = :email AND consent_version = :consent
+                    AND role = 'client' AND status = 'pending'
+                    AND applied_change_id IS NULL AND pending_change_id IS NOT NULL
+                    AND pending_expires_at > clock_timestamp()
+                """,
+                email=email,
+                consent=consent_version,
+            )
         if consent_version != CONSENT_VERSION:
             raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR")
         try:
@@ -86,13 +116,51 @@ class Registration:
             await asyncio.to_thread(sync_directory, self.journal)
         except OSError as error:
             raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE") from error
-        password_hash = await self.identity.passwords.hash(password)
+        if reservation is None:
+            password_hash = await self.identity.passwords.hash(password)
+            reservation = await self._reserve_registration(
+                guest, email, password_hash, consent_version
+            )
+        else:
+            valid, _ = await self.identity.passwords.verify(reservation.password_hash, password)
+            if not valid:
+                return
+        if reservation is None:
+            return
 
+        await self._publish(reservation.id, reservation.pending_change_id, None)
+        async with self.sessions.begin() as db:
+            await lock_accounts(db, reservation.id)
+            await revalidate_actor(db, guest)
+            now = await server_time(db)
+            account = await one(
+                db,
+                """
+                UPDATE accounts SET applied_change_id = :change, pending_change_id = NULL,
+                    updated_at = :now
+                WHERE id = :id AND pending_change_id = :change AND applied_change_id IS NULL
+                    AND role = 'client' AND status = 'pending' AND password_hash = :password
+                    AND consent_version = :consent AND pending_expires_at > :now
+                RETURNING *
+                """,
+                id=reservation.id,
+                change=reservation.pending_change_id,
+                password=reservation.password_hash,
+                consent=consent_version,
+                now=now,
+            )
+            if account is not None:
+                await self._enqueue(db, account, now)
+                await audit(db, "client_registered", "success", account.id, trace_id)
+
+    async def _reserve_registration(
+        self, guest: Actor, email: str, password_hash: str, consent_version: str
+    ) -> RowMapping | None:
         account_id, change = uuid4(), uuid4()
         async with self.sessions.begin() as db:
             await revalidate_actor(db, guest)
             now = await server_time(db)
-            reserved = await one(
+            return await one(
                 db,
                 """
                 INSERT INTO accounts (
@@ -100,7 +168,7 @@ class Registration:
                     consent_version, consented_at
                 ) VALUES (
                     :id, :email, :password, 'client', 'pending', :change, :deadline, :consent, :now
-                ) ON CONFLICT (email) DO NOTHING RETURNING id
+                ) ON CONFLICT (email) DO NOTHING RETURNING id, pending_change_id, password_hash
                 """,
                 id=account_id,
                 email=email,
@@ -110,30 +178,6 @@ class Registration:
                 consent=consent_version,
                 now=now,
             )
-        if reserved is None:
-            return
-
-        await self._publish(account_id, change, None)
-        async with self.sessions.begin() as db:
-            now = await server_time(db)
-            account = await one(
-                db,
-                """
-                UPDATE accounts SET applied_change_id = :change, pending_change_id = NULL,
-                    updated_at = :now
-                WHERE id = :id AND pending_change_id = :change AND applied_change_id IS NULL
-                    AND role = 'client' AND status = 'pending'
-                    AND pending_expires_at > clock_timestamp()
-                RETURNING *
-                """,
-                id=account_id,
-                change=change,
-                now=now,
-            )
-            if account is None:
-                raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE")
-            await self._enqueue(db, account, now)
-            await audit(db, "client_registered", "success", account.id, trace_id)
 
     async def resend(self, cookies: Cookies, csrf: str | None, peer: str, email: str) -> None:
         await self.identity.rate.consume(Bucket("resend.peer", peer, 30, 3600))
@@ -147,19 +191,34 @@ class Registration:
             )
             await revalidate_actor(db, guest)
             now = await server_time(db)
-            if eligible_pending(account, now) and account.pending_change_id is None:
-                await execute(
+            if not eligible_pending(account, now):
+                return
+            if account.pending_change_id is not None:
+                if account.pending_verification_id is None:
+                    return
+                reserved = await one(
                     db,
                     """
-                    UPDATE account_tokens SET revoked_at = :now, delivery_state = 'cancelled'
-                    WHERE account_id = :id AND purpose = :purpose
+                    SELECT id FROM account_tokens WHERE id = :id AND expires_at > :now
                         AND used_at IS NULL AND revoked_at IS NULL
                     """,
-                    id=account.id,
-                    purpose=PURPOSE,
+                    id=account.pending_verification_id,
                     now=now,
                 )
-                await self._enqueue(db, account, now)
+                if reserved is not None:
+                    return
+            await execute(
+                db,
+                """
+                UPDATE account_tokens SET revoked_at = :now, delivery_state = 'cancelled'
+                WHERE account_id = :id AND purpose = :purpose
+                    AND used_at IS NULL AND revoked_at IS NULL
+                """,
+                id=account.id,
+                purpose=PURPOSE,
+                now=now,
+            )
+            await self._enqueue(db, account, now)
 
     async def verify(
         self,
@@ -199,28 +258,21 @@ class Registration:
             account = (await lock_accounts(db, snapshot.id)).get(snapshot.id)
             await revalidate_actor(db, guest)
             operation = await self._check_token(db, account, snapshot, digest)
-            change = account.pending_change_id
-            if change is None:
-                change = uuid4()
-                await execute(
-                    db,
-                    """
-                    UPDATE accounts SET pending_change_id = :change, pending_verification_id = :op
-                    WHERE id = :id
-                    """,
-                    id=account.id,
-                    op=operation.id,
-                    change=change,
+            reservation = VerificationReservation.read(account)
+            if reservation is None:
+                reservation = await self._reserve_verification(
+                    db, account.id, operation.id, account.applied_change_id
                 )
 
-        await self._publish(snapshot.id, change, snapshot.applied_change_id)
+        if reservation.operation != operation.id:
+            reservation = await self._supersede_verification(guest, snapshot, digest, reservation)
+
+        await self._publish(snapshot.id, reservation.change, reservation.previous)
         async with self.sessions.begin() as db:
             account = (await lock_accounts(db, snapshot.id)).get(snapshot.id)
+            await revalidate_actor(db, guest)
             operation = await self._check_token(db, account, snapshot, digest)
-            if (
-                account.pending_change_id != change
-                or account.pending_verification_id != operation.id
-            ):
+            if VerificationReservation.read(account) != reservation:
                 raise IdentityError(*INVALID_TOKEN)
             now = await server_time(db)
             if now >= operation.expires_at or now >= account.pending_expires_at:
@@ -237,16 +289,53 @@ class Registration:
                 UPDATE accounts SET status = 'active', email_verified_at = :now, updated_at = :now,
                     pending_expires_at = NULL, applied_change_id = :change,
                     pending_change_id = NULL, pending_verification_id = NULL,
-                    password_hash = :password,
+                    pending_verification_previous_id = NULL, password_hash = :password,
                     security_version = security_version + 1
                 WHERE id = :id
                 """,
                 id=account.id,
                 now=now,
-                change=change,
+                change=reservation.change,
                 password=replacement or snapshot.password_hash,
             )
             await audit(db, "client_email_verified", "success", account.id, trace_id)
+
+    async def _reserve_verification(
+        self, db: AsyncSession, account: UUID, operation: UUID, previous: UUID
+    ) -> VerificationReservation:
+        reservation = VerificationReservation(uuid4(), previous, operation)
+        await execute(
+            db,
+            """
+            UPDATE accounts SET pending_change_id = :change, pending_verification_id = :operation,
+                pending_verification_previous_id = :previous
+            WHERE id = :account
+            """,
+            change=reservation.change,
+            operation=operation,
+            previous=previous,
+            account=account,
+        )
+        return reservation
+
+    async def _supersede_verification(
+        self, guest: Actor, snapshot: RowMapping, digest: bytes, previous: VerificationReservation
+    ) -> VerificationReservation:
+        # Fence delayed publication of the previous reservation by durably reconciling its
+        # known marker. The database remains closed and the expired token is never consumed.
+        await self._publish(snapshot.id, previous.change, previous.previous)
+        async with self.sessions.begin() as db:
+            account = (await lock_accounts(db, snapshot.id)).get(snapshot.id)
+            await revalidate_actor(db, guest)
+            operation = await self._check_token(db, account, snapshot, digest)
+            current = VerificationReservation.read(account)
+            if current == previous:
+                return await self._reserve_verification(
+                    db, account.id, operation.id, previous.change
+                )
+            if current is None or current.operation != operation.id:
+                raise IdentityError(*INVALID_TOKEN)
+            return current
 
     async def _check_token(
         self, db: AsyncSession, account: RowMapping | None, snapshot: RowMapping, digest: bytes
@@ -262,10 +351,7 @@ class Registration:
             or now >= operation.expires_at
             or account.password_hash != snapshot.password_hash
             or account.applied_change_id != snapshot.applied_change_id
-            or (
-                account.pending_change_id is not None
-                and account.pending_verification_id != operation.id
-            )
+            or (account.pending_change_id is not None and account.pending_verification_id is None)
         ):
             raise IdentityError(*INVALID_TOKEN)
         return operation

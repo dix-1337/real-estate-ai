@@ -4,6 +4,7 @@ import re
 from datetime import timedelta
 from email import policy
 from email.parser import BytesParser
+from http import HTTPStatus
 from pathlib import Path
 from threading import Event
 from uuid import UUID
@@ -12,14 +13,16 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from procrastinate.jobs import Status
-from test_identity_postgres import ORIGIN, PATH, client, guest, login, run
+from sqlalchemy.exc import OperationalError
+from test_identity_postgres import ORIGIN, PATH, client, guest, insert_account, login, run
 
 from real_estate_ai.infrastructure.email import Delivery
 from real_estate_ai.infrastructure.queue import recover_stalled_jobs
 from real_estate_ai.main import create_app
 from real_estate_ai.modules.identity import registration, verification_mail
+from real_estate_ai.modules.identity.public import IdentityError
 from real_estate_ai.modules.identity.repositories import execute, one, server_time
-from real_estate_ai.modules.identity.security import token_digest
+from real_estate_ai.modules.identity.security import HASHER, token_digest
 from real_estate_ai.modules.identity.tasks import cleanup_expired
 
 EMAIL = "registration-fixture@example.com"
@@ -58,6 +61,7 @@ async def post(http, route, csrf, body):
 
 
 def mail_token(payload: bytes) -> str:
+    assert payload.isascii() and b"\n" not in payload.replace(b"\r\n", b"")
     email = BytesParser(policy=policy.default).parsebytes(payload)
     match = re.search(r"/verify-email#([A-Za-z0-9_-]{43})", email.get_content())
     assert match is not None
@@ -211,7 +215,9 @@ def test_registration_resend_activation_and_rate_limits(registration_settings, m
     run(exercise())
 
 
-@pytest.mark.parametrize("interruption", ["before_send", "after_send", "unknown_response"])
+@pytest.mark.parametrize(
+    "interruption", ["before_send", "after_send", "unknown_response", "persistence_failure"]
+)
 def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeypatch, interruption):
     sent = []
     tokens = []
@@ -228,9 +234,22 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
         sent.append(token)
         if outcome is None and interruption == "after_send":
             raise WorkerCrash
+        if outcome is None and interruption == "persistence_failure":
+            return Delivery.RETRY
         return outcome or Delivery.UNKNOWN
 
     monkeypatch.setattr(verification_mail, "send_local_email", send)
+    if interruption == "persistence_failure":
+        saved = verification_mail.execute
+
+        async def fail_result_write(db, query, **values):
+            if outcome is None and query.startswith("DELETE FROM security_mail_attempts"):
+                raise OperationalError(
+                    "Persist SMTP result", {}, OSError(), connection_invalidated=True
+                )
+            await saved(db, query, **values)
+
+        monkeypatch.setattr(verification_mail, "execute", fail_result_write)
 
     async def exercise():
         nonlocal outcome
@@ -246,13 +265,15 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
             csrf = await guest(http)
             assert (await post(http, "/register", csrf, BODY)).status_code == 202
             initial = await fetch(queue, worker)
-            failure = (
-                verification_mail.DeliveryRetry
-                if interruption == "unknown_response"
-                else WorkerCrash
-            )
-            with pytest.raises(failure):
+            failure = {
+                "unknown_response": verification_mail.DeliveryRetry,
+                "persistence_failure": OperationalError,
+            }.get(interruption, WorkerCrash)
+            with pytest.raises(failure) as raised:
                 await deliver(sessions, registration_settings, initial)
+            if interruption == "persistence_failure":
+                task = queue.tasks["identity.verification_mail"]
+                assert task.get_retry_exception(raised.value, initial) is not None
             async with sessions.begin() as db:
                 await execute(
                     db,
@@ -369,14 +390,17 @@ def test_resend_fences_an_in_flight_delivery(registration_settings, monkeypatch)
 
 def test_enqueue_rollback_keeps_registration_closed(registration_settings, monkeypatch):
     dequeue = registration.enqueue_in_transaction
+    failing = True
 
     async def fail_after_enqueue(*args, **kwargs):
         await dequeue(*args, **kwargs)
-        raise RuntimeError("Simulated rollback after enqueue")
+        if failing:
+            raise RuntimeError("Simulated rollback after enqueue")
 
     monkeypatch.setattr(registration, "enqueue_in_transaction", fail_after_enqueue)
 
     async def exercise():
+        nonlocal failing
         app = create_app(registration_settings)
         async with app.router.lifespan_context(app), client(app) as http:
             csrf = await guest(http)
@@ -391,5 +415,159 @@ def test_enqueue_rollback_keeps_registration_closed(registration_settings, monke
             assert (
                 await post(http, "/resend-verification", csrf, {"email": EMAIL})
             ).status_code == 202
+            failing = False
+            wrong_password = {**BODY, "password": "A different synthetic passphrase"}
+            assert (await post(http, "/register", csrf, wrong_password)).status_code == 202
+            async with app.state.db_sessions.begin() as db:
+                assert (await one(db, "SELECT count(*) AS n FROM procrastinate_jobs")).n == 0
+            assert (await post(http, "/register", csrf, BODY)).status_code == 202
+            assert (await post(http, "/register", csrf, BODY)).status_code == 202
+            async with app.state.db_sessions.begin() as db:
+                recovered = await one(db, "SELECT * FROM accounts")
+                assert (
+                    recovered.id == account.id and recovered.password_hash == account.password_hash
+                )
+                assert recovered.applied_change_id == account.pending_change_id
+                assert recovered.pending_change_id is None
+                assert (await one(db, "SELECT count(*) AS n FROM procrastinate_jobs")).n == 1
+                assert (await one(db, "SELECT count(*) AS n FROM account_tokens")).n == 1
+
+    run(exercise())
+
+
+@pytest.mark.parametrize("published", [False, True])
+def test_expired_interrupted_verification_can_be_replaced(
+    registration_settings, monkeypatch, published
+):
+    sent = []
+
+    def send(host, port, sender, recipient, message):
+        sent.append(mail_token(message))
+        return Delivery.SENT
+
+    monkeypatch.setattr(verification_mail, "send_local_email", send)
+
+    async def exercise():
+        app = create_app(registration_settings)
+        async with (
+            app.router.lifespan_context(app),
+            client(app) as http,
+            app.state.queue.open_async(),
+        ):
+            queue = app.state.queue
+            sessions = app.state.db_sessions
+            worker = await queue.job_manager.register_worker()
+            csrf = await guest(http)
+            assert (await post(http, "/register", csrf, BODY)).status_code == 202
+            initial = await fetch(queue, worker)
+            await deliver(sessions, registration_settings, initial)
+            await queue.job_manager.finish_job(initial, Status.SUCCEEDED, False)
+
+            service = app.state.registration
+            publish = service._publish
+
+            async def interrupt(account, change, previous):
+                if published:
+                    await publish(account, change, previous)
+                raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE")
+
+            monkeypatch.setattr(service, "_publish", interrupt)
+            expired_body = {"token": sent[0], "password": PASSWORD}
+            assert (await post(http, "/verify-email", csrf, expired_body)).status_code == 503
+            monkeypatch.setattr(service, "_publish", publish)
+            async with sessions.begin() as db:
+                pending = await one(db, "SELECT * FROM accounts")
+                assert pending.pending_change_id is not None
+                assert pending.applied_change_id != pending.pending_change_id
+                assert pending.status == "pending"
+                await execute(
+                    db,
+                    """
+                    UPDATE account_tokens
+                    SET issued_at = now() - interval '1 minute', expires_at = now()
+                    """,
+                )
+            assert (await post(http, "/verify-email", csrf, expired_body)).status_code == 422
+            assert (
+                await post(http, "/resend-verification", csrf, {"email": EMAIL})
+            ).status_code == 202
+            newer = await fetch(queue, worker)
+            await deliver(sessions, registration_settings, newer)
+            assert len(sent) == 2
+            assert (
+                await post(
+                    http,
+                    "/verify-email",
+                    csrf,
+                    {"token": sent[1], "password": "A different synthetic passphrase"},
+                )
+            ).status_code == 422
+            async with sessions.begin() as db:
+                unchanged = await one(db, "SELECT * FROM accounts")
+                assert unchanged.pending_change_id == pending.pending_change_id
+                assert unchanged.applied_change_id == pending.applied_change_id
+                assert unchanged.pending_expires_at == pending.pending_expires_at
+            assert (
+                await post(http, "/verify-email", csrf, {"token": sent[1], "password": PASSWORD})
+            ).status_code == 204
+            async with sessions.begin() as db:
+                activated = await one(db, "SELECT * FROM accounts")
+                assert activated.applied_change_id not in (
+                    pending.applied_change_id,
+                    pending.pending_change_id,
+                )
+                assert activated.pending_change_id is None and activated.status == "active"
+                assert activated.pending_verification_previous_id is None
+                consumed = await one(db, "SELECT id FROM account_tokens WHERE used_at IS NOT NULL")
+                assert consumed.id == UUID(newer.task_kwargs["operation_id"])
+
+    run(exercise())
+
+
+def test_verification_commit_rechecks_the_guest_session(registration_settings, monkeypatch):
+    sent = []
+    other_email = "existing-client@example.com"
+
+    def send(host, port, sender, recipient, message):
+        sent.append(mail_token(message))
+        return Delivery.SENT
+
+    monkeypatch.setattr(verification_mail, "send_local_email", send)
+
+    async def exercise():
+        app = create_app(registration_settings)
+        async with (
+            app.router.lifespan_context(app),
+            client(app) as first,
+            client(app) as second,
+            app.state.queue.open_async(),
+        ):
+            queue = app.state.queue
+            sessions = app.state.db_sessions
+            await insert_account(sessions, HASHER.hash(PASSWORD), email=other_email)
+            csrf = await guest(first)
+            assert (await post(first, "/register", csrf, BODY)).status_code == 202
+            initial = await fetch(queue, await queue.job_manager.register_worker())
+            await deliver(sessions, registration_settings, initial)
+            service = app.state.registration
+            publish = service._publish
+
+            async def switch_session(account, change, previous):
+                await publish(account, change, previous)
+                assert (
+                    await login(first, csrf, password=PASSWORD, email=other_email)
+                ).status_code == 200
+
+            monkeypatch.setattr(service, "_publish", switch_session)
+            body = {"token": sent[0], "password": PASSWORD}
+            assert (await post(first, "/verify-email", csrf, body)).status_code == 401
+            monkeypatch.setattr(service, "_publish", publish)
+            async with sessions.begin() as db:
+                pending = await one(db, "SELECT * FROM accounts WHERE email=:email", email=EMAIL)
+                token = await one(db, "SELECT used_at FROM account_tokens")
+                assert pending.status == "pending" and token.used_at is None
+            assert (
+                await post(second, "/verify-email", await guest(second), body)
+            ).status_code == 204
 
     run(exercise())

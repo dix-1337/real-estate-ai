@@ -71,10 +71,11 @@ To also run the worker on the host, open a second PowerShell session in
 `backend`, set `$env:PYTHONPATH = 'src'`, and run
 `uv run --locked --env-file ../.env.example python -m real_estate_ai.worker`.
 
-For registration and email verification on Windows, run the backend and worker
-in Compose and run Next.js on the host. Start the services from the repository
-root with `docker compose up -d --build --wait backend worker mailpit`.
-The backend writes security markers to the Linux volume.
+For registration, email verification, and password reset on Windows, run the
+backend and worker in Compose and run Next.js on the host. Start the services
+from the repository root with `docker compose up -d --build --wait backend worker mailpit`.
+The backend writes security markers to the Linux volume. A backend running
+directly on Windows returns `503` for a valid reset before changing the account.
 
 ### Frontend checks
 

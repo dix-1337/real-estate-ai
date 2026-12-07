@@ -16,6 +16,7 @@ from real_estate_ai.modules.identity import markers, recovery, verification_mail
 from real_estate_ai.modules.identity.public import IdentityError
 from real_estate_ai.modules.identity.repositories import execute, one, server_time
 from real_estate_ai.modules.identity.security import HASHER, encode_token, token_digest
+from real_estate_ai.modules.identity.tasks import cleanup_expired
 
 EMAIL = "recovery@example.com"
 OLD_PASSWORD = "synthetic initials under snow"
@@ -136,18 +137,30 @@ def test_recovery_delivers_only_to_active_and_two_parallel_resets_have_one_effec
             old_operation = await deliver(app, worker)
             old_link = tokens[-1]
 
+            enqueue = recovery.enqueue_in_transaction
+
             async def fail_enqueue(*args, **kwargs):
-                raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE")
+                await enqueue(*args, **kwargs)
+                raise RuntimeError(f"Synthetic queue error containing {EMAIL}")
 
             with monkeypatch.context() as fault:
                 fault.setattr(recovery, "enqueue_in_transaction", fail_enqueue)
-                assert (await request_link(first, csrf)).status_code == 503
+                failed = await request_link(first, csrf)
+                missing = await request_link(first, csrf, "unknown@example.com")
+                assert failed.status_code == missing.status_code == 202
+                assert failed.json() == missing.json() == {"accepted": True}
+                assert failed.headers["x-trace-id"] in caplog.text
+                assert "Password recovery enqueue failed" in caplog.text
+                assert EMAIL not in caplog.text
             async with sessions.begin() as db:
                 saved = await one(
                     db, "SELECT * FROM account_tokens WHERE id = :id", id=old_operation
                 )
                 assert saved.revoked_at is None and saved.token_hash == token_digest(old_link)
                 assert (await one(db, "SELECT count(*) AS total FROM account_tokens")).total == 1
+                assert (
+                    await one(db, "SELECT count(*) AS total FROM procrastinate_jobs")
+                ).total == 1
 
             assert (await request_link(first, csrf, EMAIL.upper())).status_code == 202
             operation = await deliver(app, worker)
@@ -303,6 +316,98 @@ def test_reset_rollback_preserves_token_and_binds_retry_to_original_password(
             monkeypatch.setattr(recovery, "audit", audit)
             assert (await reset(http, csrf, token, "  café meadow under snow  ")).status_code == 204
             assert (await login(http, csrf, NEW_PASSWORD, EMAIL)).status_code == 200
+
+    run(exercise())
+
+
+def test_reset_finishes_when_token_expires_after_reservation(identity_mail_settings, monkeypatch):
+    tokens = capture_mail(monkeypatch, identity_mail_settings.identity_origin)
+
+    async def exercise():
+        app = create_app(identity_mail_settings)
+        async with (
+            app.router.lifespan_context(app),
+            app.state.queue.open_async(),
+            client(app) as http,
+        ):
+            account, original_change = await setup_account(app)
+            csrf = await guest(http)
+            assert (await request_link(http, csrf)).status_code == 202
+            operation = await deliver(app, await app.state.queue.job_manager.register_worker())
+            sessions = app.state.db_sessions
+            publish = recovery.publish_security_change
+
+            async def expire_after_reservation(*args):
+                async with sessions.begin() as db:
+                    await execute(
+                        db,
+                        """
+                        UPDATE account_tokens SET expires_at = statement_timestamp(),
+                            operation_expires_at = statement_timestamp() WHERE id = :id
+                        """,
+                        id=operation,
+                    )
+                assert (await reset(http, csrf, tokens[0])).json()["code"] == INVALID_TOKEN
+                await cleanup_expired(sessions)
+                await publish(*args)
+
+            monkeypatch.setattr(recovery, "publish_security_change", expire_after_reservation)
+            assert (await reset(http, csrf, tokens[0])).status_code == 204
+            assert (await reset(http, csrf, tokens[0])).json()["code"] == INVALID_TOKEN
+            assert (await login(http, csrf, NEW_PASSWORD, EMAIL)).status_code == 200
+            async with sessions.begin() as db:
+                state = await one(db, "SELECT * FROM accounts WHERE id = :id", id=account)
+                assert (
+                    state.pending_change_id is None and state.applied_change_id != original_change
+                )
+                assert state.security_version == 1
+                used = await one(
+                    db, "SELECT used_at FROM account_tokens WHERE id = :id", id=operation
+                )
+                assert used.used_at is not None
+            await cleanup_expired(sessions)
+            async with sessions.begin() as db:
+                assert (
+                    await one(db, "SELECT id FROM account_tokens WHERE id = :id", id=operation)
+                    is None
+                )
+
+    run(exercise())
+
+
+def test_unsupported_journal_refuses_reset_before_reservation(identity_mail_settings, monkeypatch):
+    tokens = capture_mail(monkeypatch, identity_mail_settings.identity_origin)
+
+    async def exercise():
+        app = create_app(identity_mail_settings)
+        async with (
+            app.router.lifespan_context(app),
+            app.state.queue.open_async(),
+            client(app) as http,
+        ):
+            account, original_change = await setup_account(app)
+            csrf = await guest(http)
+            assert (await request_link(http, csrf)).status_code == 202
+            operation = await deliver(app, await app.state.queue.job_manager.register_worker())
+
+            with monkeypatch.context() as unsupported:
+                unsupported.delattr(markers.os, "O_DIRECTORY", raising=False)
+                unsupported.setattr(
+                    recovery, "check_marker_directory", markers.check_marker_directory
+                )
+                assert (await reset(http, csrf, tokens[0])).status_code == 503
+
+            async with app.state.db_sessions.begin() as db:
+                state = await one(db, "SELECT * FROM accounts WHERE id = :id", id=account)
+                assert (
+                    state.pending_change_id is None and state.applied_change_id == original_change
+                )
+                assert state.security_version == 0
+                saved = await one(
+                    db, "SELECT used_at FROM account_tokens WHERE id = :id", id=operation
+                )
+                assert saved.used_at is None
+            assert (await login(http, csrf, OLD_PASSWORD, EMAIL)).status_code == 200
 
     run(exercise())
 

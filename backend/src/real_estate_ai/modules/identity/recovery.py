@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from datetime import datetime
 from http import HTTPStatus
 from pathlib import Path
@@ -9,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from real_estate_ai.infrastructure.queue import enqueue_in_transaction
 
-from .markers import publish_security_change
+from .markers import check_marker_directory, publish_security_change
 from .public import IdentityError
 from .rate_limits import Bucket
 from .repositories import audit, execute, one, server_time
@@ -25,6 +27,11 @@ from .verification_mail import (
 )
 
 INVALID_TOKEN = (HTTPStatus.UNPROCESSABLE_CONTENT, "INVALID_OR_EXPIRED_TOKEN")
+logger = logging.getLogger(__name__)
+
+
+class RecoveryEnqueueError(Exception):
+    pass
 
 
 class PasswordRecovery:
@@ -34,26 +41,35 @@ class PasswordRecovery:
         self.mail = mail
         self.journal = journal
 
-    async def request(self, cookies: Cookies, csrf: str | None, peer: str, email: str) -> None:
+    async def request(
+        self, cookies: Cookies, csrf: str | None, peer: str, email: str, trace_id: str
+    ) -> None:
         await self.identity.rate.consume(Bucket("forgot.peer", peer, 30, 3600))
         async with self.sessions.begin() as db:
             guest = await require_guest(db, cookies, csrf)
         await self.identity.rate.consume(Bucket("forgot.email", email, 3, 3600))
 
-        async with self.sessions.begin() as db:
-            account = await one(
-                db, "SELECT * FROM accounts WHERE email = :email FOR UPDATE", email=email
-            )
-            await revalidate_actor(db, guest)
-            if not eligible_recovery(account) or account.pending_change_id is not None:
-                return
-            now = await server_time(db)
-            deadline = now + RESET_TTL
-            await revoke_token_operations(db, account.id, now, purpose=RESET_PURPOSE)
-            operation = await insert_token_operation(db, account, RESET_PURPOSE, now, deadline)
-            await enqueue_in_transaction(
-                db, self.mail, operation_id=str(operation), deadline=deadline.isoformat()
-            )
+        try:
+            async with self.sessions.begin() as db:
+                account = await one(
+                    db, "SELECT * FROM accounts WHERE email = :email FOR UPDATE", email=email
+                )
+                await revalidate_actor(db, guest)
+                if not eligible_recovery(account) or account.pending_change_id is not None:
+                    return
+                now = await server_time(db)
+                deadline = now + RESET_TTL
+                await revoke_token_operations(db, account.id, now, purpose=RESET_PURPOSE)
+                operation = await insert_token_operation(db, account, RESET_PURPOSE, now, deadline)
+                try:
+                    await enqueue_in_transaction(
+                        db, self.mail, operation_id=str(operation), deadline=deadline.isoformat()
+                    )
+                except Exception as error:
+                    raise RecoveryEnqueueError from error
+        except RecoveryEnqueueError:
+            # The transaction rolled back. The public acknowledgement stays uniform.
+            logger.warning("Password recovery enqueue failed (trace_id=%s)", trace_id)
 
     async def reset(
         self,
@@ -114,10 +130,15 @@ class PasswordRecovery:
             if not valid:
                 raise IdentityError(*INVALID_TOKEN)
 
+        try:
+            await asyncio.to_thread(check_marker_directory, self.journal)
+        except OSError as error:
+            raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE") from error
+
         async with self.sessions.begin() as db:
             account = (await lock_accounts(db, snapshot.id)).get(snapshot.id)
             await revalidate_actor(db, guest)
-            await self._check_token(db, account, snapshot, digest)
+            admitted_at = await self._check_token(db, account, snapshot, digest)
             if account.pending_change_id != snapshot.pending_change_id:
                 raise IdentityError(*INVALID_TOKEN)
             change = account.pending_change_id
@@ -141,7 +162,7 @@ class PasswordRecovery:
         async with self.sessions.begin() as db:
             account = (await lock_accounts(db, snapshot.id)).get(snapshot.id)
             await revalidate_actor(db, guest)
-            now = await self._check_token(db, account, snapshot, digest)
+            now = await self._check_token(db, account, snapshot, digest, admitted_at=admitted_at)
             if (
                 account.pending_change_id != change
                 or account.pending_reset_token_id != snapshot.operation_id
@@ -181,18 +202,26 @@ class PasswordRecovery:
             await audit(db, "password_reset", "success", account.id, trace_id)
 
     async def _check_token(
-        self, db: AsyncSession, account: RowMapping | None, snapshot: RowMapping, digest: bytes
+        self,
+        db: AsyncSession,
+        account: RowMapping | None,
+        snapshot: RowMapping,
+        digest: bytes,
+        *,
+        admitted_at: datetime | None = None,
     ) -> datetime:
         operation = await one(
             db, "SELECT * FROM account_tokens WHERE id = :id FOR UPDATE", id=snapshot.operation_id
         )
         now = await server_time(db)
+        # The deadline governs admission. Finalization still checks the exact token and reservation.
+        checked_at = admitted_at if admitted_at is not None else now
         if (
             not eligible_recovery(account)
-            or not current_operation(account, operation, now, RESET_PURPOSE)
+            or not current_operation(account, operation, checked_at, RESET_PURPOSE)
             or operation.token_hash is None
             or bytes(operation.token_hash) != digest
-            or now >= operation.expires_at
+            or checked_at >= operation.expires_at
             or account.applied_change_id != snapshot.applied_change_id
             or account.password_hash != snapshot.password_hash
             or account.security_version != snapshot.security_version

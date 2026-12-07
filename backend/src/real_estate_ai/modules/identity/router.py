@@ -235,7 +235,11 @@ async def verify_email(request: Request, body: VerifyEmailBody) -> Response:
 @router.post("/forgot-password", status_code=202)
 async def forgot_password(request: Request, body: ForgotPasswordBody) -> Accepted:
     await password_recovery(request).request(
-        cookies(request), csrf_header(request), peer(request), validated_email(body.email)
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        validated_email(body.email),
+        request.state.trace_id,
     )
     return Accepted()
 

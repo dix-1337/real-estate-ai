@@ -22,6 +22,12 @@ def sync_directory(path: Path) -> None:
         os.close(fd)
 
 
+def check_marker_directory(path: Path) -> None:
+    sync_directory(path)
+    with tempfile.TemporaryFile(dir=path) as probe:
+        os.fsync(probe.fileno())
+
+
 def publish_marker(directory: Path, account: UUID, change: UUID, previous: UUID | None) -> None:
     sync_directory(directory)
     import fcntl

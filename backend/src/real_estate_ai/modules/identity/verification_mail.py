@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from procrastinate import App, JobContext
 from procrastinate.jobs import Job
 from procrastinate.retry import BaseRetryStrategy, RetryDecision
+from psycopg import OperationalError as PsycopgOperationalError
 from sqlalchemy import RowMapping
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as DatabaseTimeout
@@ -44,6 +45,7 @@ class MailRetryStrategy(BaseRetryStrategy):
             WorkerHeartbeatExpired,
             TimeoutError,
             OperationalError,
+            PsycopgOperationalError,
             DatabaseTimeout,
         )
         disconnected = isinstance(exception, DBAPIError) and exception.connection_invalidated
@@ -162,6 +164,8 @@ async def deliver(
         recipient,
         message.as_bytes(),
     )
+    # If this transaction fails after SMTP acceptance, a retry can send another
+    # message. The next admitted attempt replaces the token under the job fence.
     async with sessions.begin() as db:
         if result is not Delivery.UNKNOWN:
             await execute(db, "DELETE FROM security_mail_attempts WHERE id = :id", id=attempt_id)

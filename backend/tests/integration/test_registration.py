@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Event
 from uuid import UUID
 
+import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -216,7 +217,8 @@ def test_registration_resend_activation_and_rate_limits(registration_settings, m
 
 
 @pytest.mark.parametrize(
-    "interruption", ["before_send", "after_send", "unknown_response", "persistence_failure"]
+    "interruption",
+    ["before_send", "after_send", "unknown_response", "persistence_failure", "raw_fence_failure"],
 )
 def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeypatch, interruption):
     sent = []
@@ -236,9 +238,20 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
             raise WorkerCrash
         if outcome is None and interruption == "persistence_failure":
             return Delivery.RETRY
+        if outcome is None and interruption == "raw_fence_failure":
+            return Delivery.SENT
         return outcome or Delivery.UNKNOWN
 
     monkeypatch.setattr(verification_mail, "send_local_email", send)
+    if interruption == "raw_fence_failure":
+        driver_execute = psycopg.AsyncConnection.execute
+
+        async def fail_post_send_fence(connection, query, *args, **kwargs):
+            if sent and outcome is None and query == verification_mail.LOCK_OWNED_ATTEMPT:
+                raise psycopg.OperationalError("Synthetic connection loss after SMTP accepted")
+            return await driver_execute(connection, query, *args, **kwargs)
+
+        monkeypatch.setattr(psycopg.AsyncConnection, "execute", fail_post_send_fence)
     if interruption == "persistence_failure":
         saved = verification_mail.execute
 
@@ -268,6 +281,7 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
             failure = {
                 "unknown_response": verification_mail.DeliveryRetry,
                 "persistence_failure": OperationalError,
+                "raw_fence_failure": psycopg.OperationalError,
             }.get(interruption, WorkerCrash)
             with pytest.raises(failure) as raised:
                 await deliver(sessions, registration_settings, initial)
@@ -282,7 +296,14 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
                     id=worker,
                 )
                 assert (await one(db, "SELECT count(*) AS n FROM security_mail_attempts")).n == 1
-            assert await recover_stalled_jobs(queue) == 1
+            if interruption == "raw_fence_failure":
+                task = queue.tasks["identity.verification_mail"]
+                scheduled = task.get_retry_exception(raised.value, initial)
+                assert scheduled is not None
+                outcome = Delivery.SENT
+                await queue.job_manager.retry_job(initial, scheduled.retry_decision.retry_at)
+            else:
+                assert await recover_stalled_jobs(queue) == 1
             async with sessions.begin() as db:
                 waiting = await one(
                     db, "SELECT scheduled_at FROM procrastinate_jobs WHERE id=:id", id=initial.id
@@ -298,7 +319,7 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
             await deliver(sessions, registration_settings, initial)
             assert len(tokens) == 1
             assert len(sent) == (0 if interruption == "before_send" else 1)
-            outcome = Delivery.REJECTED
+            outcome = Delivery.SENT if interruption == "raw_fence_failure" else Delivery.REJECTED
             await deliver(sessions, registration_settings, retry)
             await queue.job_manager.finish_job(retry, Status.SUCCEEDED, False)
             assert len(tokens) == 2 and token_digest(tokens[0]) != token_digest(tokens[1])
@@ -307,7 +328,8 @@ def test_retry_failure_fencing_and_token_deadline(registration_settings, monkeyp
             ).json()["code"] == "INVALID_OR_EXPIRED_TOKEN"
             async with sessions.begin() as db:
                 token = await one(db, "SELECT * FROM account_tokens")
-                assert token.delivery_attempt == 2 and token.delivery_state == "failed"
+                assert token.delivery_attempt == 2
+                assert token.delivery_state == ("sent" if outcome is Delivery.SENT else "failed")
                 assert (await one(db, "SELECT count(*) AS n FROM security_mail_attempts")).n == 1
                 await execute(db, "UPDATE account_tokens SET purpose='password_reset'")
             assert (

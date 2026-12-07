@@ -414,6 +414,8 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Backend после исправлений.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 30 passed, 82% покрытия, включая PostgreSQL Testcontainers и миграции. Перед прогоном запущен остановленный Docker Desktop. Сбои из предыдущего кэша pytest не воспроизвелись. Причина прошлых сбоев не подтверждена без traceback.
 - **Проверки исправлений от 2026-12-05.** 10 целевых backend-тестов, 9 Chromium E2E в production Compose и OpenAPI drift прошли. На Linux-томе подтверждено восстановление с новой ссылкой до и после записи маркера. Повторное независимое ревью ожидается в отдельной сессии.
 
+- **Дополнительное исправление P2 (база `5e0b001`).** Прямая `psycopg.OperationalError` при проверке владения заданием после SMTP обрабатывается существующей стратегией retry (до трёх попыток, задержки 30/120 с в пределах срока операции). Если SMTP принял письмо, а фиксация результата откатилась, повтор может доставить второе письмо и отзывает прежний токен при выпуске нового. Регрессионный тест внедряет ошибку на уровне Psycopg после SMTP-успеха и проверяет постановку повтора, повторную доставку и отклонение прежнего токена. Целевой pytest прошёл. Полный `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 31 passed, 82% покрытия. Ruff check/format прошли. Повторное независимое ревью ожидается вручную.
+
 #### IDN-04 — Password Recovery
 
 **Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  

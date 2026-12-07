@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED. После успешного CI и merge IDN-03 — 13/87 DONE.
-- Active task: IDN-03 принят владельцем, ожидает успешного CI и merge.
+- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 13/87 DONE, SPK 7/14 PASSED. IDN-03 влит в `main` через PR #13.
+- Активная задача — IDN-04, `IN_REVIEW` в ветке `codex/idn-04-password-recovery`, ожидает независимого ревью.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой [AGENTS.md](AGENTS.md) v1.4 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -420,7 +420,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-04 — Password Recovery
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  
+**Stage:** A02 · **Type:** FEATURE · **Status:** IN_REVIEW\
 **Dependencies:** IDN-02, IDN-03, SG-A01  
 **Design Prerequisites:** OD-04/05/06.
 
@@ -434,7 +434,14 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** Unit, integration, E2E, concurrent token replay.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-07, база `9371fb8`, Windows / PowerShell, Python 3.14.10, PostgreSQL 17.12 и Linux Compose).**
+
+- **Критерии IDN-04 и IDN-T03.** [Проверки восстановления](backend/tests/integration/test_recovery.py) подтвердили одинаковый `202` для активного, заблокированного, ожидающего подтверждения и отсутствующего адресов, отдельные лимиты по Email, аккаунту, гостевой сессии и сетевому адресу, срок 30 минут и отказ для просроченного, повторного и неподходящего токена. При двух параллельных сбросах прошёл один, с одной записью аудита. Старый пароль и две ранее открытые сессии потеряли доступ. Проверены откат постановки письма, отказ до публикации маркера и откат после неё. Повтор завершает операцию только с исходным токеном и выбранным паролем.
+- **Целевые и frontend-проверки.** `uv run --directory backend --locked pytest tests/test_identity.py tests/integration/test_recovery.py -q` — 8 passed. `uv run --directory backend --locked ruff check` и `ruff format --check` прошли. `npm --prefix frontend run lint`, `run typecheck` и `test` прошли на Windows (Node 24.13.1, npm 11.8.0, Vitest 7 passed). `docker compose --env-file .env.example -p rea-idn04-verification build` и `up -d --no-build --wait --wait-timeout 120` прошли с закреплёнными образами, включая frontend build на Node 24.22.3 и миграцию `0004`.
+- **Backend-регрессия.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term-missing` с `PGCONNECT_TIMEOUT=3` для локального теста недоступной БД — 34 passed, 84% общего покрытия и 98% для `recovery.py`. Проверка миграций на PostgreSQL включала подъём до `0004` и откат до `base`. В интеграционных тестах Windows запись маркера подменена, реальная запись проверена Chromium-сценарием в Linux Compose.
+- **Chromium, OpenAPI и логи.** `npm --prefix frontend run test:e2e` — 10 passed в изолированном Compose с Mailpit и синтетическими аккаунтами. Проверены настоящая доставка, удаление фрагмента URL, отзыв сессии, отказ старого пароля и вход с новым. `npm --prefix tools/openapi run check -- http://127.0.0.1:58004/openapi.json` прошёл. В логах backend и worker отсутствовали все 11 проверенных кодов из тестовых писем. Замер `forgot-password` в контейнере дал медианы 15,1 мс для активного и 13,2 мс для отсутствующего адреса при 10 запросах на группу, во всех случаях с одинаковым ответом.
+- **Связанные требования и оставшиеся проверки.** Проверены сценарий FR-AUTH-03 / UC-07 и применимые части AC-06/23, NFR-SEC-01/05 и ADR-71. Перенос гостевого диалога по AC-09 относится к AIC-07. Если прерванный сброс уже нельзя завершить исходным токеном, аккаунт остаётся закрытым по протоколу журнала. Режим подтверждённого аварийного восстановления относится к IDN-07. Независимое ревью и CI ожидаются.
+- **Self-review.** Проверен полный diff от базы, включая новые файлы, контракты и миграцию. `git diff --check`, `git diff --cached --check` и Gitleaks 8.30.0 (`git --staged --redact=100`) прошли.
 
 #### IDN-05 — Account Profile Management
 

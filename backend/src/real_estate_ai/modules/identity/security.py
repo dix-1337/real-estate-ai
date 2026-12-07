@@ -61,6 +61,7 @@ def new_password(value: str) -> str:
     password = normalize_password(value)
     if not 15 <= len(password) <= 128 or password.casefold() in blocklist():
         raise ValueError("Weak password")
+    password.encode("utf-8")
     return password
 
 

@@ -11,13 +11,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from real_estate_ai.infrastructure.queue import enqueue_in_transaction
 
-from .markers import MarkerConflict, publish_marker, sync_directory
+from .markers import publish_security_change, sync_directory
 from .public import Actor, IdentityError
 from .rate_limits import Bucket
 from .repositories import audit, execute, one, server_time
 from .security import new_password, normalize_password, token_digest
-from .services import Cookies, Identity, lock_accounts, resolve_login_session, revalidate_actor
-from .verification_mail import PURPOSE, VERIFY_TTL, current_verification, eligible_pending
+from .services import Cookies, Identity, lock_accounts, require_guest, revalidate_actor
+from .verification_mail import (
+    PURPOSE,
+    VERIFY_TTL,
+    current_verification,
+    eligible_pending,
+    insert_token_operation,
+    revoke_token_operations,
+)
 
 CONSENT_VERSION = "local-demo-v1"
 INVALID_TOKEN = (HTTPStatus.UNPROCESSABLE_CONTENT, "INVALID_OR_EXPIRED_TOKEN")
@@ -47,35 +54,12 @@ class Registration:
         self.mail = mail
         self.journal = journal
 
-    async def guest(self, db: AsyncSession, cookies: Cookies, csrf: str | None) -> Actor:
-        current = await resolve_login_session(db, cookies, csrf)
-        if current.actor.kind != "guest":
-            raise IdentityError(HTTPStatus.FORBIDDEN, "ACCESS_DENIED")
-        return current.actor
-
     async def _publish(self, account: UUID, change: UUID, previous: UUID | None) -> None:
-        try:
-            await asyncio.to_thread(publish_marker, self.journal, account, change, previous)
-        except (OSError, MarkerConflict, UnicodeError) as error:
-            raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE") from error
+        await publish_security_change(self.journal, account, change, previous)
 
     async def _enqueue(self, db: AsyncSession, account: RowMapping, now: datetime) -> None:
-        operation = uuid4()
         deadline = min(now + VERIFY_TTL, account.pending_expires_at)
-        await execute(
-            db,
-            """
-            INSERT INTO account_tokens
-                (id, account_id, purpose, security_version, created_at, operation_expires_at)
-            VALUES (:id, :account, :purpose, :version, :now, :deadline)
-            """,
-            id=operation,
-            account=account.id,
-            purpose=PURPOSE,
-            version=account.security_version,
-            now=now,
-            deadline=deadline,
-        )
+        operation = await insert_token_operation(db, account, PURPOSE, now, deadline)
         await enqueue_in_transaction(
             db, self.mail, operation_id=str(operation), deadline=deadline.isoformat()
         )
@@ -92,7 +76,7 @@ class Registration:
     ) -> None:
         await self.identity.rate.consume(Bucket("register.peer", peer, 5, 3600))
         async with self.sessions.begin() as db:
-            guest = await self.guest(db, cookies, csrf)
+            guest = await require_guest(db, cookies, csrf)
             reservation = await one(
                 db,
                 """
@@ -109,7 +93,6 @@ class Registration:
             raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR")
         try:
             password = new_password(password)
-            password.encode("utf-8")
         except ValueError as error:
             raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "WEAK_PASSWORD") from error
         try:
@@ -182,7 +165,7 @@ class Registration:
     async def resend(self, cookies: Cookies, csrf: str | None, peer: str, email: str) -> None:
         await self.identity.rate.consume(Bucket("resend.peer", peer, 30, 3600))
         async with self.sessions.begin() as db:
-            guest = await self.guest(db, cookies, csrf)
+            guest = await require_guest(db, cookies, csrf)
         await self.identity.rate.consume(Bucket("resend.email", email, 3, 3600))
 
         async with self.sessions.begin() as db:
@@ -207,17 +190,7 @@ class Registration:
                 )
                 if reserved is not None:
                     return
-            await execute(
-                db,
-                """
-                UPDATE account_tokens SET revoked_at = :now, delivery_state = 'cancelled'
-                WHERE account_id = :id AND purpose = :purpose
-                    AND used_at IS NULL AND revoked_at IS NULL
-                """,
-                id=account.id,
-                purpose=PURPOSE,
-                now=now,
-            )
+            await revoke_token_operations(db, account.id, now, purpose=PURPOSE)
             await self._enqueue(db, account, now)
 
     async def verify(
@@ -231,7 +204,7 @@ class Registration:
     ) -> None:
         await self.identity.rate.consume(Bucket("verify.peer", peer, 50, 900))
         async with self.sessions.begin() as db:
-            guest = await self.guest(db, cookies, csrf)
+            guest = await require_guest(db, cookies, csrf)
         await self.identity.rate.consume(Bucket("verify.guest", str(guest.id), 10, 900))
 
         digest = token_digest(token)

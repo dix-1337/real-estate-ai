@@ -1,7 +1,11 @@
+import asyncio
 import os
 import tempfile
+from http import HTTPStatus
 from pathlib import Path
 from uuid import UUID
+
+from .public import IdentityError
 
 
 class MarkerConflict(Exception):
@@ -53,3 +57,12 @@ def publish_marker(directory: Path, account: UUID, change: UUID, previous: UUID 
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
+
+
+async def publish_security_change(
+    directory: Path, account: UUID, change: UUID, previous: UUID | None
+) -> None:
+    try:
+        await asyncio.to_thread(publish_marker, directory, account, change, previous)
+    except (OSError, MarkerConflict, UnicodeError) as error:
+        raise IdentityError(HTTPStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE") from error

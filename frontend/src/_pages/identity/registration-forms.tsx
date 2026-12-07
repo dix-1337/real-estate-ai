@@ -1,49 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+
+import { registerClient, resendVerification, verifyEmail } from "@/shared/api/identity-client";
 
 import {
-  bootstrap, IdentityRequestError, registerClient, resendVerification, verifyEmail,
-} from "@/shared/api/identity-client";
+  emailSchema, guestCsrf, guestRequestError, passwordSchema, useEmailToken, useHydrated,
+} from "./guest-forms";
 
 const consentVersion = "local-demo-v1";
-const emailSchema = z.string().trim().min(1).max(1024);
-const passwordSchema = z.string().min(1).max(512);
-const subscribe = () => () => {};
-
-function useHydrated() {
-  return useSyncExternalStore(subscribe, () => true, () => false);
-}
-
-async function guestCsrf() {
-  const session = await bootstrap();
-  if (session.kind !== "guest") {
-    throw new IdentityRequestError(403, "ACCESS_DENIED");
-  }
-  return session.csrf_token;
-}
 
 function requestError(error: unknown) {
-  if (error instanceof IdentityRequestError) {
-    switch (error.code) {
-      case "ACCESS_DENIED":
-        return "Сначала выйдите из текущего аккаунта.";
-      case "CSRF_FAILED":
-        return "Сессия изменилась. Отправьте форму ещё раз.";
-      case "VALIDATION_ERROR":
-        return "Проверьте введённые данные.";
-      case "WEAK_PASSWORD":
-        return "Выберите пароль из 15–128 символов, который трудно угадать.";
-      case "INVALID_OR_EXPIRED_TOKEN":
-        return "Проверьте пароль. Если ссылка недействительна, запросите новое письмо.";
-      case "RATE_LIMIT_EXCEEDED":
-        return "Слишком много попыток. Попробуйте позже.";
-    }
-  }
-  return "Действие временно недоступно. Попробуйте позже.";
+  return guestRequestError(error, "Проверьте пароль. Если ссылка недействительна, запросите новое письмо.");
 }
 
 export function RegistrationForm() {
@@ -151,24 +121,9 @@ export function ResendVerificationForm() {
 
 export function VerifyEmailForm() {
   const hydrated = useHydrated();
-  const token = useRef("");
-  const [hasToken, setHasToken] = useState<boolean>();
+  const { token, hasToken } = useEmailToken();
   const [verified, setVerified] = useState(false);
   const form = useForm({ defaultValues: { password: "" } });
-
-  useEffect(() => {
-    const readFragment = () => {
-      if (window.location.hash) {
-        const fragment = window.location.hash.slice(1);
-        token.current = /^[A-Za-z0-9_-]{43}$/.test(fragment) ? fragment : "";
-        window.history.replaceState(window.history.state, "", window.location.pathname);
-      }
-      setHasToken(Boolean(token.current));
-    };
-    readFragment();
-    window.addEventListener("hashchange", readFragment);
-    return () => window.removeEventListener("hashchange", readFragment);
-  }, []);
 
   const submit = form.handleSubmit(async (input) => {
     if (!token.current || !passwordSchema.safeParse(input.password).success) {

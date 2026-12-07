@@ -30,6 +30,8 @@ from .services import lock_accounts
 logger = logging.getLogger(__name__)
 VERIFY_TTL = timedelta(hours=24)
 PURPOSE = "email_verification"
+RESET_TTL = timedelta(minutes=30)
+RESET_PURPOSE = "password_reset"
 RETRY_DELAYS = (30, 120)
 SENDER = "identity@example.invalid"
 
@@ -73,15 +75,77 @@ def eligible_pending(account: RowMapping | None, now: datetime) -> bool:
 def current_verification(
     account: RowMapping | None, operation: RowMapping | None, now: datetime
 ) -> bool:
+    return eligible_pending(account, now) and current_operation(account, operation, now, PURPOSE)
+
+
+def eligible_recovery(account: RowMapping | None) -> bool:
+    return bool(account and account.status == "active" and account.applied_change_id is not None)
+
+
+def current_operation(
+    account: RowMapping | None, operation: RowMapping | None, now: datetime, purpose: str
+) -> bool:
     return bool(
-        eligible_pending(account, now)
+        account
         and operation
         and operation.account_id == account.id
-        and operation.purpose == PURPOSE
+        and operation.purpose == purpose
         and operation.security_version == account.security_version
         and operation.used_at is None
         and operation.revoked_at is None
         and now < operation.operation_expires_at
+    )
+
+
+async def insert_token_operation(
+    db: AsyncSession, account: RowMapping, purpose: str, now: datetime, deadline: datetime
+) -> UUID:
+    operation = uuid4()
+    await execute(
+        db,
+        """
+        INSERT INTO account_tokens
+            (id, account_id, purpose, security_version, created_at, operation_expires_at)
+        VALUES (:id, :account, :purpose, :version, :now, :deadline)
+        """,
+        id=operation,
+        account=account.id,
+        purpose=purpose,
+        version=account.security_version,
+        now=now,
+        deadline=deadline,
+    )
+    return operation
+
+
+async def revoke_token_operations(
+    db: AsyncSession, account: UUID, now: datetime, *, purpose: str | None = None
+) -> None:
+    await execute(
+        db,
+        """
+        UPDATE account_tokens SET revoked_at = :now, delivery_state = 'cancelled'
+        WHERE account_id = :account AND used_at IS NULL AND revoked_at IS NULL
+            AND (CAST(:purpose AS text) IS NULL OR purpose = :purpose)
+        """,
+        account=account,
+        now=now,
+        purpose=purpose,
+    )
+
+
+def may_deliver(
+    account: RowMapping | None, operation: RowMapping | None, now: datetime, purpose: str
+) -> bool:
+    if purpose == RESET_PURPOSE:
+        return (
+            eligible_recovery(account)
+            and account.pending_change_id is None
+            and current_operation(account, operation, now, purpose)
+        )
+    return current_verification(account, operation, now) and (
+        account.pending_change_id is None
+        or account.pending_verification_id not in (None, operation.id)
     )
 
 
@@ -95,7 +159,11 @@ async def acquire_job_attempt(db: AsyncSession, job: Job) -> bool:
 
 
 async def deliver(
-    sessions: async_sessionmaker[AsyncSession], settings: Settings, job: Job, operation_id: UUID
+    sessions: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    job: Job,
+    operation_id: UUID,
+    purpose: str = PURPOSE,
 ) -> None:
     raw = encode_token(secrets.token_bytes(32))
     attempt_id = uuid4()
@@ -113,11 +181,7 @@ async def deliver(
         )
         now = await server_time(db)
         if (
-            not current_verification(account, operation, now)
-            or (
-                account.pending_change_id is not None
-                and account.pending_verification_id in (None, operation_id)
-            )
+            not may_deliver(account, operation, now, purpose)
             or operation.delivery_attempt > job.attempts
             or operation.delivery_state == "sent"
         ):
@@ -146,16 +210,24 @@ async def deliver(
         )
         recipient = account.email
 
-    link = f"{settings.identity_origin}/verify-email#{raw}"
     message = EmailMessage(policy=SMTP)
     message["From"] = SENDER
     message["To"] = recipient
-    message["Subject"] = "Подтвердите Email в Real Estate AI"
-    message.set_content(
-        f"Откройте ссылку и введите пароль, заданный при регистрации:\n\n{link}\n\n"
-        "Если вы не регистрировались, проигнорируйте это письмо.\n",
-        cte="quoted-printable",
-    )
+    if purpose == RESET_PURPOSE:
+        message["Subject"] = "Восстановление пароля в Real Estate AI"
+        link = f"{settings.identity_origin}/reset-password#{raw}"
+        body = (
+            f"Откройте ссылку, чтобы задать новый пароль:\n\n{link}\n\n"
+            "Если вы не запрашивали восстановление, проигнорируйте это письмо.\n"
+        )
+    else:
+        message["Subject"] = "Подтвердите Email в Real Estate AI"
+        link = f"{settings.identity_origin}/verify-email#{raw}"
+        body = (
+            f"Откройте ссылку и введите пароль, заданный при регистрации:\n\n{link}\n\n"
+            "Если вы не регистрировались, проигнорируйте это письмо.\n"
+        )
+    message.set_content(body, cte="quoted-printable")
     result = await asyncio.to_thread(
         send_local_email,
         settings.smtp_host,
@@ -182,23 +254,33 @@ async def deliver(
             )
 
     if result is not Delivery.SENT:
-        logger.warning("Verification email delivery %s for job %s", result.value, job.id)
+        logger.warning("Security email delivery %s for job %s", result.value, job.id)
     if result in (Delivery.RETRY, Delivery.UNKNOWN):
         raise DeliveryRetry from None
 
 
 def register_verification_mail(app: App, settings: Settings):
+    return _register_mail(app, settings, "identity.verification_mail", PURPOSE)
+
+
+def register_recovery_mail(app: App, settings: Settings):
+    return _register_mail(app, settings, "identity.recovery_mail", RESET_PURPOSE)
+
+
+def _register_mail(app: App, settings: Settings, name: str, purpose: str):
     @app.task(
-        name="identity.verification_mail",
+        name=name,
         queue="security_mail",
         pass_context=True,
         retry=MailRetryStrategy(),
     )
-    async def verification_mail(context: JobContext, operation_id: str, deadline: str) -> None:
+    async def send_mail(context: JobContext, operation_id: str, deadline: str) -> None:
         engine = create_database_engine(settings)
         try:
-            await deliver(async_sessionmaker(engine), settings, context.job, UUID(operation_id))
+            await deliver(
+                async_sessionmaker(engine), settings, context.job, UUID(operation_id), purpose
+            )
         finally:
             await engine.dispose()
 
-    return verification_mail
+    return send_mail

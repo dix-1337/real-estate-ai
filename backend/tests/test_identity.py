@@ -20,7 +20,7 @@ from real_estate_ai.modules.identity.public import (
 def test_password_policy_and_canonical_email():
     assert security.new_password("  cafe\u0301 rooftop trees  ") == "  café rooftop trees  "
     assert len(security.new_password("🌱" * 128)) == 128
-    for invalid in ("🌱" * 14, "🌱" * 129):
+    for invalid in ("🌱" * 14, "🌱" * 129, "synthetic rooftop trees\ud800"):
         with pytest.raises(ValueError):
             security.new_password(invalid)
     common = next(password for password in security.blocklist() if 15 <= len(password) <= 128)

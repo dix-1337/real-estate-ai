@@ -25,6 +25,8 @@
   CSRF checks, private profile rendering, and an interactive first Admin command.
 - Client registration and one-time email verification with asynchronous Mailpit
   delivery, resend, and persisted security markers.
+- Password recovery with one-time links, session revocation, and a durable
+  security marker for completed resets.
 
 ### Changed
 

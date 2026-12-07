@@ -17,12 +17,16 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.identity.profile import Profile
 from real_estate_ai.modules.identity.recovery import PasswordRecovery
 from real_estate_ai.modules.identity.registration import Registration
+from real_estate_ai.modules.identity.router import account_router
 from real_estate_ai.modules.identity.router import router as identity_router
 from real_estate_ai.modules.identity.security import PasswordVerifier
 from real_estate_ai.modules.identity.services import Identity
 from real_estate_ai.modules.identity.verification_mail import (
+    register_email_change_mail,
+    register_email_change_notice,
     register_recovery_mail,
     register_verification_mail,
 )
@@ -66,6 +70,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 register_recovery_mail(app.state.queue, app.state.settings),
                 app.state.settings.security_marker_dir,
             )
+            app.state.profile = Profile(
+                app.state.identity,
+                register_email_change_mail(app.state.queue, app.state.settings),
+                register_email_change_notice(app.state.queue, app.state.settings),
+                app.state.settings.security_marker_dir,
+            )
             app.state.ready = True
             yield
     finally:
@@ -89,7 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception:
             # Logs and responses only contain fields chosen by the application.
             response = problem_response(request, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
-        if request.url.path.startswith("/api/v1/auth/"):
+        if request.url.path.startswith(("/api/v1/auth/", "/api/v1/account/")):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "no-referrer"
@@ -147,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Health(status="ready")
 
     app.include_router(identity_router)
+    app.include_router(account_router)
     return app
 
 

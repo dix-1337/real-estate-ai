@@ -27,6 +27,8 @@
   delivery, resend, and persisted security markers.
 - Password recovery with one-time links, session revocation, and a durable
   security marker for completed resets.
+- Self-service profiles, password changes, and confirmed email changes with
+  security notices and session revocation.
 
 ### Changed
 

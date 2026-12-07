@@ -144,3 +144,90 @@ test("Mailpit recovery changes the password and revokes the existing session", a
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/profile$/);
 });
+
+test("a Client edits the profile and confirms security changes through Mailpit", async ({
+  page, request, baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const id = randomUUID();
+  const email = `profile-${id}@example.com`;
+  const newEmail = `changed-${id}@example.com`;
+  const oldPassword = "Synthetic quiet violet meadow";
+  const newPassword = "Synthetic oak beside a quiet river";
+  const headers = await guestHeaders(request, origin);
+  const registered = await request.post(auth + "/register", {
+    data: {
+      email, password: oldPassword, consent_version: "local-demo-v1", consent_accepted: true,
+    },
+    headers,
+  });
+  expect(registered.status()).toBe(202);
+  const verification = await mailLink(request, email, "verify-email");
+  expect((await request.post(auth + "/verify-email", {
+    data: { token: verification.target.hash.slice(1), password: oldPassword }, headers,
+  })).status()).toBe(204);
+
+  async function signIn(address: string, password: string) {
+    await page.getByLabel("Email", { exact: true }).fill(address);
+    await page.getByLabel("Пароль", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Войти", exact: true }).click();
+    await expect(page).toHaveURL(/\/account\/profile$/);
+  }
+
+  await page.goto("/login");
+  await signIn(email, oldPassword);
+  await page.getByLabel("Имя", { exact: true }).fill(" Анна ");
+  await page.getByLabel("Телефон", { exact: true }).fill("+375291234567");
+  await page.getByRole("button", { name: "Сохранить профиль" }).click();
+  await expect(page.getByRole("status")).toHaveText("Изменения сохранены.");
+  await page.reload();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Анна");
+  await expect(page.getByLabel("Телефон", { exact: true })).toHaveValue("+375291234567");
+  await page.getByLabel("Телефон", { exact: true }).clear();
+  await page.getByRole("button", { name: "Сохранить профиль" }).click();
+  await expect(page.getByRole("status")).toHaveText("Изменения сохранены.");
+  expect((await (await page.request.get(auth + "/me")).json()).phone).toBeNull();
+
+  expect((await request.post(auth + "/login", {
+    data: { email, password: oldPassword }, headers,
+  })).status()).toBe(200);
+  const passwordForm = page.getByRole("group", { name: "Изменение пароля" });
+  await passwordForm.getByLabel("Текущий пароль").fill(oldPassword);
+  await passwordForm.getByLabel("Новый пароль").fill(newPassword);
+  await passwordForm.getByRole("button", { name: "Изменить пароль" }).click();
+  await expect(page.getByRole("status")).toContainText("Пароль изменён");
+  expect((await request.get(auth + "/me")).status()).toBe(401);
+  await signIn(email, newPassword);
+
+  const emailForm = page.getByRole("group", { name: "Изменение Email" });
+  await emailForm.getByLabel("Новый Email").fill(newEmail);
+  await emailForm.getByLabel("Текущий пароль").fill(newPassword);
+  await emailForm.getByRole("button", { name: "Запросить смену Email" }).click();
+  await expect(emailForm.getByRole("status")).toContainText("До подтверждения действует прежний Email");
+  const { target, text } = await mailLink(request, newEmail, "confirm-email");
+  expect(target.origin).toBe(origin);
+  expect(text).not.toContain(newPassword);
+  const get = await page.request.get(target.pathname);
+  expect(get.headers()["referrer-policy"]).toBe("no-referrer");
+  expect((await (await page.request.get(auth + "/me")).json()).email).toBe(email);
+
+  await page.evaluate((url) => { window.location.assign(url); }, target.href);
+  await expect(page.getByRole("button", { name: "Подтвердить новый Email" })).toBeEnabled();
+  await expect(page).toHaveURL(`${origin}/confirm-email`);
+  expect((await (await page.request.get(auth + "/me")).json()).email).toBe(email);
+  await page.getByRole("button", { name: "Подтвердить новый Email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email подтверждён");
+  expect((await page.request.get(auth + "/me")).status()).toBe(401);
+  await signIn(newEmail, newPassword);
+  await expect(page.getByText(newEmail, { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Анна");
+
+  await expect.poll(async () => {
+    const response = await request.get(`${mailpit}/api/v1/messages`);
+    const { messages } = await response.json() as {
+      messages: Array<{ Subject: string; To: Array<{ Address: string }> }>;
+    };
+    return messages.some((message) => message.Subject === "Email аккаунта Real Estate AI изменён" &&
+      message.To.some(({ Address }) => Address === email));
+  }).toBe(true);
+});

@@ -11,6 +11,10 @@ type Resend = paths["/api/v1/auth/resend-verification"]["post"];
 type Verify = paths["/api/v1/auth/verify-email"]["post"];
 type ForgotPassword = paths["/api/v1/auth/forgot-password"]["post"];
 type ResetPassword = paths["/api/v1/auth/reset-password"]["post"];
+type UpdateProfile = paths["/api/v1/account/profile"]["patch"];
+type ChangePassword = paths["/api/v1/account/change-password"]["post"];
+type ChangeEmail = paths["/api/v1/account/change-email"]["post"];
+type ConfirmEmail = paths["/api/v1/account/confirm-email"]["post"];
 
 export class IdentityRequestError extends Error {
   constructor(readonly status: number, readonly code?: string) {
@@ -18,11 +22,11 @@ export class IdentityRequestError extends Error {
   }
 }
 
-async function post(path: string, body: object, csrf?: string) {
+async function submit(path: string, body: object, csrf?: string, method = "POST") {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (csrf) headers.set("X-CSRF-Token", csrf);
   const response = await fetch(path, {
-    method: "POST",
+    method,
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
@@ -34,6 +38,10 @@ async function post(path: string, body: object, csrf?: string) {
     throw new IdentityRequestError(response.status, problem?.code);
   }
   return response;
+}
+
+function post(path: string, body: object, csrf?: string) {
+  return submit(path, body, csrf);
 }
 
 export async function bootstrap(): Promise<SessionContext> {
@@ -79,4 +87,29 @@ export async function resetPassword(
   body: ResetPassword["requestBody"]["content"]["application/json"], csrf: string,
 ) {
   await post("/api/v1/auth/reset-password", body, csrf);
+}
+
+export async function updateProfile(
+  body: UpdateProfile["requestBody"]["content"]["application/json"], csrf: string,
+): Promise<UpdateProfile["responses"][200]["content"]["application/json"]> {
+  const response = await submit("/api/v1/account/profile", body, csrf, "PATCH");
+  return response.json();
+}
+
+export async function changePassword(
+  body: ChangePassword["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/account/change-password", body, csrf);
+}
+
+export async function changeEmail(
+  body: ChangeEmail["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/account/change-email", body, csrf);
+}
+
+export async function confirmEmail(
+  body: ConfirmEmail["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/account/confirm-email", body, csrf);
 }

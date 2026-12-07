@@ -111,6 +111,7 @@ async def resolve_actor(
     *,
     accounts: dict[UUID, RowMapping] | None = None,
     touch: bool = True,
+    pending_profile_change: UUID | None = None,
 ) -> CurrentSession | None:
     authenticated = cookies.auth is not None
     digest = token_digest(cookies.auth if authenticated else cookies.guest)
@@ -123,7 +124,14 @@ async def resolve_actor(
         if accounts is None:
             accounts = await lock_accounts(db, account_id)
         account = accounts.get(account_id) if account_id is not None else None
-        if not usable_account(account):
+        permitted_retry = (
+            pending_profile_change is not None
+            and account is not None
+            and account.status == "active"
+            and account.pending_change_id == pending_profile_change
+            and account.pending_profile_session_id is not None
+        )
+        if not usable_account(account) and not permitted_retry:
             return None
     row = await one(
         db, f"SELECT * FROM {table} WHERE token_hash = :digest FOR UPDATE", digest=digest
@@ -134,6 +142,10 @@ async def resolve_actor(
     if now >= row.expires_at or now >= row.last_seen_at + lifetime(account)[1]:
         return None
     if account is not None and row.security_version != account.security_version:
+        return None
+    if pending_profile_change is not None and (
+        account is None or row.id != account.pending_profile_session_id
+    ):
         return None
     if touch:
         await execute(

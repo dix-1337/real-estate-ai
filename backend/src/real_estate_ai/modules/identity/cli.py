@@ -11,7 +11,7 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 
 from .markers import MarkerConflict, publish_marker, sync_directory
-from .repositories import audit, execute, one
+from .repositories import audit, email_claimed, execute, lock_email, one
 from .security import HASHER, canonical_email, new_password
 
 ADMIN_LOCK = 32_181_012
@@ -46,6 +46,9 @@ async def first_admin(
             if existing.pending_change_id is not None:
                 raise BootstrapConflict("An Admin bootstrap requires operator recovery")
             return False
+        await lock_email(db, email)
+        if await email_claimed(db, email):
+            raise BootstrapConflict("The email is already in use")
         reserved = await one(
             db,
             """

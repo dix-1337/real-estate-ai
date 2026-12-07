@@ -32,6 +32,7 @@ VERIFY_TTL = timedelta(hours=24)
 PURPOSE = "email_verification"
 RESET_TTL = timedelta(minutes=30)
 RESET_PURPOSE = "password_reset"
+EMAIL_CHANGE_PURPOSE = "email_change"
 RETRY_DELAYS = (30, 120)
 SENDER = "identity@example.invalid"
 
@@ -98,15 +99,22 @@ def current_operation(
 
 
 async def insert_token_operation(
-    db: AsyncSession, account: RowMapping, purpose: str, now: datetime, deadline: datetime
+    db: AsyncSession,
+    account: RowMapping,
+    purpose: str,
+    now: datetime,
+    deadline: datetime,
+    *,
+    target_email: str | None = None,
 ) -> UUID:
     operation = uuid4()
     await execute(
         db,
         """
         INSERT INTO account_tokens
-            (id, account_id, purpose, security_version, created_at, operation_expires_at)
-        VALUES (:id, :account, :purpose, :version, :now, :deadline)
+            (id, account_id, purpose, security_version, created_at, operation_expires_at,
+                target_email)
+        VALUES (:id, :account, :purpose, :version, :now, :deadline, :target_email)
         """,
         id=operation,
         account=account.id,
@@ -114,6 +122,7 @@ async def insert_token_operation(
         version=account.security_version,
         now=now,
         deadline=deadline,
+        target_email=target_email,
     )
     return operation
 
@@ -137,7 +146,7 @@ async def revoke_token_operations(
 def may_deliver(
     account: RowMapping | None, operation: RowMapping | None, now: datetime, purpose: str
 ) -> bool:
-    if purpose == RESET_PURPOSE:
+    if purpose in (RESET_PURPOSE, EMAIL_CHANGE_PURPOSE):
         return (
             eligible_recovery(account)
             and account.pending_change_id is None
@@ -201,46 +210,35 @@ async def deliver(
             deadline=operation.operation_expires_at,
             attempt=attempt,
         )
-        await execute(
-            db,
-            "INSERT INTO security_mail_attempts VALUES (:id, :account, :now)",
-            id=attempt_id,
-            account=account.id,
-            now=now,
-        )
-        recipient = account.email
+        await admit_smtp(db, attempt_id, account.id, now)
+        recipient = operation.target_email if purpose == EMAIL_CHANGE_PURPOSE else account.email
 
-    message = EmailMessage(policy=SMTP)
-    message["From"] = SENDER
-    message["To"] = recipient
     if purpose == RESET_PURPOSE:
-        message["Subject"] = "Восстановление пароля в Real Estate AI"
+        subject = "Восстановление пароля в Real Estate AI"
         link = f"{settings.identity_origin}/reset-password#{raw}"
         body = (
             f"Откройте ссылку, чтобы задать новый пароль:\n\n{link}\n\n"
             "Если вы не запрашивали восстановление, проигнорируйте это письмо.\n"
         )
+    elif purpose == EMAIL_CHANGE_PURPOSE:
+        subject = "Подтвердите новый Email в Real Estate AI"
+        link = f"{settings.identity_origin}/confirm-email#{raw}"
+        body = (
+            f"Откройте ссылку и подтвердите смену Email в своём аккаунте:\n\n{link}\n\n"
+            "Если вы не запрашивали смену Email, проигнорируйте это письмо.\n"
+        )
     else:
-        message["Subject"] = "Подтвердите Email в Real Estate AI"
+        subject = "Подтвердите Email в Real Estate AI"
         link = f"{settings.identity_origin}/verify-email#{raw}"
         body = (
             f"Откройте ссылку и введите пароль, заданный при регистрации:\n\n{link}\n\n"
             "Если вы не регистрировались, проигнорируйте это письмо.\n"
         )
-    message.set_content(body, cte="quoted-printable")
-    result = await asyncio.to_thread(
-        send_local_email,
-        settings.smtp_host,
-        settings.smtp_port,
-        SENDER,
-        recipient,
-        message.as_bytes(),
-    )
+    result = await send_security_email(settings, recipient, subject, body)
     # If this transaction fails after SMTP acceptance, a retry can send another
     # message. The next admitted attempt replaces the token under the job fence.
     async with sessions.begin() as db:
-        if result is not Delivery.UNKNOWN:
-            await execute(db, "DELETE FROM security_mail_attempts WHERE id = :id", id=attempt_id)
+        await close_smtp_attempt(db, attempt_id, result)
         if await acquire_job_attempt(db, job):
             await execute(
                 db,
@@ -253,6 +251,43 @@ async def deliver(
                 state="sent" if result is Delivery.SENT else "failed",
             )
 
+    check_delivery(result, job)
+
+
+async def admit_smtp(db: AsyncSession, attempt: UUID, account: UUID, now: datetime) -> None:
+    await execute(
+        db,
+        "INSERT INTO security_mail_attempts VALUES (:id, :account, :now)",
+        id=attempt,
+        account=account,
+        now=now,
+    )
+
+
+async def close_smtp_attempt(db: AsyncSession, attempt: UUID, result: Delivery) -> None:
+    if result is not Delivery.UNKNOWN:
+        await execute(db, "DELETE FROM security_mail_attempts WHERE id = :id", id=attempt)
+
+
+async def send_security_email(
+    settings: Settings, recipient: str, subject: str, body: str
+) -> Delivery:
+    message = EmailMessage(policy=SMTP)
+    message["From"] = SENDER
+    message["To"] = recipient
+    message["Subject"] = subject
+    message.set_content(body, cte="quoted-printable")
+    return await asyncio.to_thread(
+        send_local_email,
+        settings.smtp_host,
+        settings.smtp_port,
+        SENDER,
+        recipient,
+        message.as_bytes(),
+    )
+
+
+def check_delivery(result: Delivery, job: Job) -> None:
     if result is not Delivery.SENT:
         logger.warning("Security email delivery %s for job %s", result.value, job.id)
     if result in (Delivery.RETRY, Delivery.UNKNOWN):
@@ -265,6 +300,66 @@ def register_verification_mail(app: App, settings: Settings):
 
 def register_recovery_mail(app: App, settings: Settings):
     return _register_mail(app, settings, "identity.recovery_mail", RESET_PURPOSE)
+
+
+def register_email_change_mail(app: App, settings: Settings):
+    return _register_mail(app, settings, "identity.email_change_mail", EMAIL_CHANGE_PURPOSE)
+
+
+async def deliver_email_change_notice(
+    sessions: async_sessionmaker[AsyncSession], settings: Settings, job: Job, operation_id: UUID
+) -> None:
+    attempt = uuid4()
+    async with sessions.begin() as db:
+        if not await acquire_job_attempt(db, job):
+            return
+        notice = await one(db, "SELECT * FROM email_change_notices WHERE id = :id", id=operation_id)
+        if notice is None:
+            return
+        account = (await lock_accounts(db, notice.account_id)).get(notice.account_id)
+        notice = await one(
+            db, "SELECT * FROM email_change_notices WHERE id = :id FOR UPDATE", id=operation_id
+        )
+        now = await server_time(db)
+        if (
+            account is None
+            or account.status == "deleting"
+            or notice is None
+            or now >= notice.expires_at
+        ):
+            return
+        await admit_smtp(db, attempt, account.id, now)
+
+    result = await send_security_email(
+        settings,
+        notice.recipient,
+        "Email аккаунта Real Estate AI изменён",
+        "Email вашего аккаунта изменён. Если вы не запрашивали смену, обратитесь в поддержку.\n",
+    )
+    async with sessions.begin() as db:
+        await close_smtp_attempt(db, attempt, result)
+        if await acquire_job_attempt(db, job) and result in (Delivery.SENT, Delivery.REJECTED):
+            await execute(db, "DELETE FROM email_change_notices WHERE id = :id", id=operation_id)
+    check_delivery(result, job)
+
+
+def register_email_change_notice(app: App, settings: Settings):
+    @app.task(
+        name="identity.email_change_notice",
+        queue="security_mail",
+        pass_context=True,
+        retry=MailRetryStrategy(),
+    )
+    async def send_notice(context: JobContext, operation_id: str, deadline: str) -> None:
+        engine = create_database_engine(settings)
+        try:
+            await deliver_email_change_notice(
+                async_sessionmaker(engine), settings, context.job, UUID(operation_id)
+            )
+        finally:
+            await engine.dispose()
+
+    return send_notice
 
 
 def _register_mail(app: App, settings: Settings, name: str, purpose: str):

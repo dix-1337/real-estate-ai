@@ -34,7 +34,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 ## 2. Project Progress
 
 - Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 13/87 DONE, SPK 7/14 PASSED. IDN-03 влит в `main` через PR #13.
-- Активная задача — IDN-04, `IN_REVIEW` в ветке `codex/idn-04-password-recovery`, ожидает независимого ревью.
+- IDN-04 принята владельцем. После успешного CI и merge — 14/87 задач A в статусе DONE.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой [AGENTS.md](AGENTS.md) v1.4 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -420,7 +420,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-04 — Password Recovery
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** IN_REVIEW\
+**Stage:** A02 · **Type:** FEATURE · **Status:** DONE (после успешного CI и merge)\
 **Dependencies:** IDN-02, IDN-03, SG-A01  
 **Design Prerequisites:** OD-04/05/06.
 
@@ -450,6 +450,8 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - Перед резервированием backend проверяет, что на томе журнала можно создать и синхронизировать временный файл. При отказе проверка возвращает `503`, прежний пароль и токен сохраняются. [README](README.md#run-locally) описывает запуск backend и worker в Compose на Windows.
 - `uv run --directory backend --locked pytest tests/integration/test_recovery.py -q` — 5 passed на PostgreSQL, включая три сценария P2. Ruff lint/format, изолированные Compose build/start, Chromium с Mailpit (10 passed) и проверка OpenAPI drift прошли. Статус `IN_REVIEW`, ожидается повторное независимое ревью.
 - `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term-missing` с `PGCONNECT_TIMEOUT=3` — 36 passed, общее покрытие 84%, `recovery.py` — 97%. Сверены исправления и полный diff от базы `9371fb8`. `git diff --check`, `git diff --cached --check` и проверка секретов Gitleaks 8.30.0 прошли.
+
+**Повторное независимое ревью и приёмка (2026-12-07).** Владелец подтвердил базу `9371fb82304f878c968c454a5f6075f998085976`, проверенную ревизию `c168239ccadb00163b2ff5886dc2f2d0a6342266` и диапазон `17ebf4f8..c168239c`. Закрыты все три замечания P2 по TTL, сбою очереди и проверке журнала на Windows. Подтверждены 5 целевых тестов, 36 backend-тестов и 10 Chromium E2E. Владелец принял IDN-04. DONE вступает в силу после успешного CI итоговой ревизии PR и merge владельцем.
 
 #### IDN-05 — Account Profile Management
 

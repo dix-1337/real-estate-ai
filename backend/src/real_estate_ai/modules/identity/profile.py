@@ -25,8 +25,6 @@ from .services import (
     Cookies,
     CurrentSession,
     Identity,
-    account_for_token,
-    lock_accounts,
     resolve_actor,
 )
 from .verification_mail import (
@@ -43,24 +41,16 @@ ProfileChange = Literal["password", "email"]
 
 
 async def require_profile_session(
-    db: AsyncSession, cookies: Cookies, csrf: str | None, retry: ProfileChange | None = None
+    db: AsyncSession,
+    cookies: Cookies,
+    csrf: str | None,
+    retry: ProfileChange | None = None,
+    *,
+    touch: bool = True,
 ) -> CurrentSession:
-    cookies = Cookies(cookies.auth, None)
-    if retry is None:
-        current = await resolve_actor(db, cookies)
-    else:
-        account_id = await account_for_token(db, cookies.auth)
-        accounts = await lock_accounts(db, account_id)
-        account = accounts.get(account_id)
-        pending = None
-        if account is not None and (
-            (retry == "password" and account.pending_password_hash is not None)
-            or (retry == "email" and account.pending_email_token_id is not None)
-        ):
-            pending = account.pending_change_id
-        current = await resolve_actor(
-            db, cookies, accounts=accounts, pending_profile_change=pending
-        )
+    current = await resolve_actor(
+        db, Cookies(cookies.auth, None), touch=touch, pending_profile=retry
+    )
     if current is None or current.account is None:
         raise IdentityError(*SESSION_REQUIRED)
     current.require_csrf(csrf)
@@ -238,7 +228,7 @@ class Profile:
     ) -> None:
         await self.identity.rate.consume(Bucket("email-confirm.peer", peer, 50, 900))
         async with self.sessions.begin() as db:
-            snapshot = await require_profile_session(db, cookies, csrf, "email")
+            snapshot = await require_profile_session(db, cookies, csrf, "email", touch=False)
         account = snapshot.account
         await self.identity.rate.consume(Bucket("email-confirm.account", str(account.id), 10, 900))
         digest = token_digest(token)
@@ -247,17 +237,20 @@ class Profile:
         await self._check_journal()
 
         async with self.sessions.begin() as db:
-            current = await require_profile_session(db, cookies, csrf, "email")
+            current = await require_profile_session(db, cookies, csrf, "email", touch=False)
             check_snapshot(snapshot, current)
             operation = await self._email_token(db, current.account, digest)
-            # Recheck the token after waiting for the address claim lock.
+            # The session and token may both expire while waiting for the address lock.
             await lock_email(db, operation.target_email)
+            change = account.pending_change_id
+            claimed = change is None and await email_claimed(db, operation.target_email)
+            current = await require_profile_session(db, cookies, csrf, "email", touch=False)
+            check_snapshot(snapshot, current)
             admitted_at = await server_time(db)
             self._check_email_token(current.account, operation, admitted_at)
-            change = account.pending_change_id
+            if claimed:
+                raise IdentityError(*EMAIL_UNAVAILABLE)
             if change is None:
-                if await email_claimed(db, operation.target_email):
-                    raise IdentityError(*EMAIL_UNAVAILABLE)
                 change = uuid4()
                 await execute(
                     db,

@@ -3,6 +3,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from http import HTTPStatus
+from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import RowMapping
@@ -30,6 +31,7 @@ STAFF_IDLE = timedelta(minutes=30)
 
 SESSION_REQUIRED = (HTTPStatus.UNAUTHORIZED, "AUTH_REQUIRED")
 INVALID_LOGIN = (HTTPStatus.UNAUTHORIZED, "INVALID_CREDENTIALS")
+PendingProfile = Literal["password", "email", "either"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +59,7 @@ class CurrentSession:
     def context(self) -> SessionContext:
         return SessionContext(
             kind=self.actor.kind,
-            account=self.profile() if self.account else None,
+            account=self.profile() if usable_account(self.account) else None,
             csrf_token=encode_token(self.csrf),
         )
 
@@ -111,7 +113,7 @@ async def resolve_actor(
     *,
     accounts: dict[UUID, RowMapping] | None = None,
     touch: bool = True,
-    pending_profile_change: UUID | None = None,
+    pending_profile: PendingProfile | None = None,
 ) -> CurrentSession | None:
     authenticated = cookies.auth is not None
     digest = token_digest(cookies.auth if authenticated else cookies.guest)
@@ -119,19 +121,25 @@ async def resolve_actor(
         return None
     table = "auth_sessions" if authenticated else "guest_sessions"
     account = None
+    restricted = False
     if authenticated:
         account_id = await account_for_token(db, cookies.auth)
         if accounts is None:
             accounts = await lock_accounts(db, account_id)
         account = accounts.get(account_id) if account_id is not None else None
-        permitted_retry = (
-            pending_profile_change is not None
+        restricted = (
+            pending_profile is not None
             and account is not None
             and account.status == "active"
-            and account.pending_change_id == pending_profile_change
+            and account.pending_change_id is not None
             and account.pending_profile_session_id is not None
+            and (
+                pending_profile == "either"
+                or (pending_profile == "password" and account.pending_password_hash is not None)
+                or (pending_profile == "email" and account.pending_email_token_id is not None)
+            )
         )
-        if not usable_account(account) and not permitted_retry:
+        if not usable_account(account) and not restricted:
             return None
     row = await one(
         db, f"SELECT * FROM {table} WHERE token_hash = :digest FOR UPDATE", digest=digest
@@ -143,11 +151,9 @@ async def resolve_actor(
         return None
     if account is not None and row.security_version != account.security_version:
         return None
-    if pending_profile_change is not None and (
-        account is None or row.id != account.pending_profile_session_id
-    ):
+    if restricted and row.id != account.pending_profile_session_id:
         return None
-    if touch:
+    if touch and not restricted:
         await execute(
             db,
             f"UPDATE {table} SET last_seen_at = greatest(last_seen_at, :now) WHERE id = :id",
@@ -273,18 +279,24 @@ class Identity:
     async def bootstrap(self, cookies: Cookies, peer: str) -> SessionResult:
         await self._ordinary_rate(peer)
         async with self.sessions.begin() as db:
-            current = await resolve_actor(db, cookies, touch=False)
-            if current is None and cookies.auth is not None:
-                cookies = Cookies(None, cookies.guest)
-                current = await resolve_actor(db, cookies, touch=False)
+            current = await self._bootstrap_session(db, cookies, touch=False)
             if current is None:
                 return await create_session(db)
         await self._session_rate(current)
         async with self.sessions.begin() as db:
-            current = await resolve_actor(db, cookies)
+            current = await self._bootstrap_session(db, cookies, touch=True)
             if current is None:
                 return await create_session(db)
             return SessionResult(current)
+
+    @staticmethod
+    async def _bootstrap_session(
+        db: AsyncSession, cookies: Cookies, *, touch: bool
+    ) -> CurrentSession | None:
+        current = await resolve_actor(db, cookies, touch=touch, pending_profile="either")
+        if current is None and cookies.auth is not None:
+            return await resolve_actor(db, Cookies(None, cookies.guest), touch=touch)
+        return current
 
     async def me(self, cookies: Cookies, peer: str) -> AccountProfile:
         await self._ordinary_rate(peer)
@@ -302,15 +314,19 @@ class Identity:
 
     async def logout(self, cookies: Cookies, peer: str, csrf: str | None) -> None:
         await self._ordinary_rate(peer)
+        cookies = Cookies(cookies.auth, None)
         async with self.sessions.begin() as db:
-            current = await resolve_actor(db, cookies, touch=False)
-            if current is None or current.actor.kind != "account":
+            current = await resolve_actor(db, cookies, touch=False, pending_profile="either")
+            if current is None:
                 raise IdentityError(*SESSION_REQUIRED)
             current.require_csrf(csrf)
         await self._session_rate(current)
         async with self.sessions.begin() as db:
-            await revalidate_actor(db, current.actor)
-            await revoke(db, current.actor)
+            locked = await resolve_actor(db, cookies, touch=False, pending_profile="either")
+            if locked is None or locked.actor != current.actor:
+                raise IdentityError(*SESSION_REQUIRED)
+            locked.require_csrf(csrf)
+            await revoke(db, locked.actor)
 
     async def login(
         self,

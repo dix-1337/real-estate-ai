@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -12,6 +12,7 @@ import {
 import type { components } from "@/shared/api/schema";
 
 import { emailSchema, guestRequestError, passwordSchema, useEmailToken, useHydrated } from "./guest-forms";
+import { LogoutButton } from "./logout-button";
 import { changeSession, useSessionNavigation } from "./session-navigation";
 
 type AccountProfile = components["schemas"]["AccountProfile"];
@@ -19,7 +20,7 @@ const inputClass = "rounded border p-2";
 const buttonClass = "rounded border px-4 py-2";
 const invalidLink = "Ссылка недействительна для этой сессии. Проверьте аккаунт и письмо.";
 
-function useProfileMutation(accountId?: string) {
+function useProfileMutation(accountId?: string, pendingOnly = false) {
   const query = useQueryClient();
   const csrf = useRef("");
 
@@ -27,7 +28,8 @@ function useProfileMutation(accountId?: string) {
     try {
       if (!csrf.current) {
         const session = await bootstrap();
-        if (session.kind !== "account" || (accountId && session.account?.id !== accountId)) {
+        if (session.kind !== "account" || (pendingOnly && session.account !== null) ||
+            (accountId && session.account?.id !== accountId)) {
           throw new IdentityRequestError(401, "AUTH_REQUIRED");
         }
         csrf.current = session.csrf_token;
@@ -138,9 +140,9 @@ export function ProfileEditor({ profile }: { profile: AccountProfile }) {
   );
 }
 
-export function ChangePasswordForm({ accountId }: { accountId: string }) {
+export function ChangePasswordForm({ accountId }: { accountId?: string }) {
   const hydrated = useHydrated();
-  const { submit, signOut } = useProfileMutation(accountId);
+  const { submit, signOut } = useProfileMutation(accountId, accountId === undefined);
   const form = useForm({ defaultValues: { current_password: "", new_password: "" } });
   const save = form.handleSubmit(async (body) => {
     if (!passwordSchema.safeParse(body.current_password).success ||
@@ -181,6 +183,29 @@ export function ChangePasswordForm({ accountId }: { accountId: string }) {
         </button>
       </fieldset>
     </form>
+  );
+}
+
+export function PendingProfileActions() {
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    bootstrap().then((session) => {
+      if (active) setPending(session.kind === "account" && session.account === null);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  if (!pending) return null;
+  return (
+    <section className="grid gap-3" aria-labelledby="pending-profile-change">
+      <h2 id="pending-profile-change" className="font-semibold">Незавершённое изменение аккаунта</h2>
+      <p>Для смены пароля повторно введите текущий и тот же новый пароль.</p>
+      <ChangePasswordForm />
+      <p>Для смены Email снова откройте ссылку из письма на новом адресе.</p>
+      <LogoutButton />
+    </section>
   );
 }
 
@@ -252,7 +277,7 @@ export function ConfirmEmailForm() {
   });
   return (
     <>
-      {hasToken === false && <p role="alert">Откройте ссылку из письма на новом адресе.</p>}
+      {hasToken === false && <p role="alert">Снова откройте ссылку из письма на новом адресе.</p>}
       <form method="post" onSubmit={confirm}>
         <fieldset className="grid gap-3"
           disabled={!hydrated || !hasToken || form.formState.isSubmitting}>

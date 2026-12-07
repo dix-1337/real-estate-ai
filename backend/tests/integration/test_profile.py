@@ -12,6 +12,7 @@ from real_estate_ai.infrastructure.email import Delivery
 from real_estate_ai.main import create_app
 from real_estate_ai.modules.identity import profile, verification_mail
 from real_estate_ai.modules.identity.repositories import execute, one
+from real_estate_ai.modules.identity.security import token_digest
 from real_estate_ai.modules.identity.tasks import cleanup_expired
 
 ACCOUNT = "/api/v1/account"
@@ -184,8 +185,17 @@ def test_password_change_fails_closed_and_retries_only_original_values(
                 assert (await change_password(owner, csrf)).status_code == 503
             assert (await owner.get(PATH + "/me")).status_code == 401
             assert (await change_password(other, other_csrf)).status_code == 401
+            assert (await other.post(PATH + "/bootstrap", json={}, headers=ORIGIN)).json()[
+                "kind"
+            ] == "guest"
+            resumed = await owner.post(PATH + "/bootstrap", json={}, headers=ORIGIN)
+            assert resumed.json() == {"kind": "account", "account": None, "csrf_token": csrf}
+            new_csrf = resumed.json()["csrf_token"]
+            guarded = await mutate(owner, "/profile", new_csrf, {"first_name": "Denied"}, "PATCH")
+            assert guarded.status_code == 401
+            assert (await request_email(owner, new_csrf)).status_code == 401
             assert (await change_password(owner, csrf, password=OTHER_PASSWORD)).status_code == 409
-            done = await change_password(owner, csrf)
+            done = await change_password(owner, new_csrf)
             assert done.status_code == 204 and "Max-Age=0" in done.headers["set-cookie"]
             assert (await other.get(PATH + "/me")).status_code == 401
             assert (
@@ -380,8 +390,150 @@ def test_email_enqueue_rollback_and_expiry_at_admission(identity_mail_settings, 
 
             with monkeypatch.context() as patch:
                 patch.setattr(profile, "publish_security_change", expire_while_admitted)
-                assert (await confirm(owner, csrf, token)).status_code == 204
+                resumed = await owner.post(PATH + "/bootstrap", json={}, headers=ORIGIN)
+                assert resumed.json() == {"kind": "account", "account": None, "csrf_token": csrf}
+                assert (
+                    await change_password(owner, resumed.json()["csrf_token"])
+                ).status_code == 401
+                assert (
+                    await confirm(owner, resumed.json()["csrf_token"], token)
+                ).status_code == 204
             await sign_in(owner, TARGET)
+
+    run(exercise())
+
+
+def test_logout_revokes_reserved_session_even_with_guest_cookie(
+    identity_mail_settings, monkeypatch
+):
+    async def exercise():
+        app = create_app(identity_mail_settings)
+        async with (
+            app.router.lifespan_context(app),
+            client(app) as owner,
+            client(app) as guest_browser,
+        ):
+            account, original = await setup_account(app, FIRST_EMAIL)
+            csrf = await sign_in(owner)
+            original_auth = owner.cookies.get("rea_session")
+            publish = profile.publish_security_change
+            reserved, resume = asyncio.Event(), asyncio.Event()
+
+            async def hold_reservation(*args):
+                reserved.set()
+                await resume.wait()
+                await publish(*args)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(profile, "publish_security_change", hold_reservation)
+                switching = asyncio.create_task(change_password(owner, csrf))
+                try:
+                    await asyncio.wait_for(reserved.wait(), timeout=5)
+                    guest_csrf = await guest(guest_browser)
+                    guest_cookie = guest_browser.cookies.get("rea_guest")
+                    combined = {"Cookie": f"rea_session={original_auth}; rea_guest={guest_cookie}"}
+                    rejected = await guest_browser.post(
+                        PATH + "/logout",
+                        json={},
+                        headers={**ORIGIN, **combined, "X-CSRF-Token": guest_csrf},
+                    )
+                    assert rejected.json()["code"] == "CSRF_FAILED"
+                    wrong_origin = await guest_browser.post(
+                        PATH + "/logout",
+                        json={},
+                        headers={**combined, "Origin": "http://example.com", "X-CSRF-Token": csrf},
+                    )
+                    assert wrong_origin.status_code == 403
+                    signed_out = await guest_browser.post(
+                        PATH + "/logout",
+                        json={},
+                        headers={**ORIGIN, **combined, "X-CSRF-Token": csrf},
+                    )
+                    assert signed_out.status_code == 204
+                    assert len(signed_out.headers.get_list("set-cookie")) == 2
+                finally:
+                    resume.set()
+                    result = await switching
+
+            assert result.status_code == 401
+            assert (await change_password(owner, csrf)).status_code == 401
+            bootstrap = await owner.post(PATH + "/bootstrap", json={}, headers=ORIGIN)
+            assert bootstrap.json()["kind"] == "guest"
+            async with app.state.db_sessions.begin() as db:
+                state = await one(db, "SELECT * FROM accounts WHERE id = :id", id=account)
+                assert state.applied_change_id == original and state.pending_change_id is not None
+                session = await one(
+                    db,
+                    "SELECT revoked_at FROM auth_sessions WHERE token_hash = :digest",
+                    digest=token_digest(original_auth),
+                )
+                assert session.revoked_at is not None
+
+    run(exercise())
+
+
+def test_confirmation_session_expires_while_waiting_for_email_lock(
+    identity_mail_settings, monkeypatch
+):
+    deliveries = capture_mail(monkeypatch)
+
+    async def exercise():
+        app = create_app(identity_mail_settings)
+        async with (
+            app.router.lifespan_context(app),
+            app.state.queue.open_async(),
+            client(app) as owner,
+            client(app) as other,
+        ):
+            account, original = await setup_account(app, FIRST_EMAIL)
+            csrf = await sign_in(owner)
+            await sign_in(other)
+            worker = await app.state.queue.job_manager.register_worker()
+            assert (await request_email(owner, csrf)).status_code == 202
+            operation, token = await deliver_link(app, worker, deliveries)
+            sessions = app.state.db_sessions
+            digest = token_digest(owner.cookies.get("rea_session"))
+            async with sessions.begin() as db:
+                expiry = await one(
+                    db,
+                    """
+                    UPDATE auth_sessions SET expires_at = statement_timestamp() + interval '2 sec'
+                    WHERE token_hash = :digest RETURNING expires_at
+                    """,
+                    digest=digest,
+                )
+            trying_lock = asyncio.Event()
+            lock_email = profile.lock_email
+
+            async def wait_on_address(db, email):
+                trying_lock.set()
+                await lock_email(db, email)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(profile, "lock_email", wait_on_address)
+                async with sessions.begin() as blocker:
+                    await lock_email(blocker, TARGET)
+                    confirming = asyncio.create_task(confirm(owner, csrf, token))
+                    await asyncio.wait_for(trying_lock.wait(), timeout=5)
+                    await execute(
+                        blocker,
+                        """
+                        SELECT pg_sleep(greatest(0, extract(epoch FROM
+                            (CAST(:expiry AS timestamptz) - clock_timestamp()))))
+                        """,
+                        expiry=expiry.expires_at,
+                    )
+                denied = await confirming
+
+            assert denied.status_code == 401
+            assert (await other.get(PATH + "/me")).json()["email"] == FIRST_EMAIL
+            async with sessions.begin() as db:
+                state = await one(db, "SELECT * FROM accounts WHERE id = :id", id=account)
+                assert state.pending_change_id is None and state.applied_change_id == original
+                token_row = await one(
+                    db, "SELECT used_at FROM account_tokens WHERE id = :id", id=operation
+                )
+                assert token_row.used_at is None
 
     run(exercise())
 

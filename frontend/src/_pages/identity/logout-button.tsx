@@ -7,7 +7,7 @@ import { bootstrap, IdentityRequestError, logout } from "@/shared/api/identity-c
 
 import { changeSession, useSessionNavigation } from "./session-navigation";
 
-export function LogoutButton({ accountId }: { accountId: string }) {
+export function LogoutButton({ accountId }: { accountId?: string }) {
   const query = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -17,8 +17,10 @@ export function LogoutButton({ accountId }: { accountId: string }) {
     setPending(true);
     setError("");
     try {
-      const current = await bootstrap();
-      if (current.account && current.account.id !== accountId) {
+      const initial = await bootstrap();
+      // Check again if the browser's cookie changed while a guest response was in flight.
+      const current = initial.kind === "guest" ? await bootstrap() : initial;
+      if (accountId && current.account && current.account.id !== accountId) {
         query.clear();
         window.location.reload();
         return;

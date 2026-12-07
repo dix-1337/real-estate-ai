@@ -36,7 +36,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 - Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED. После успешного CI и merge IDN-03 — 13/87 DONE.
 - Active task: IDN-03 принят владельцем, ожидает успешного CI и merge.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
-- Корневой [AGENTS.md](AGENTS.md) v1.3 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
+- Корневой [AGENTS.md](AGENTS.md) v1.4 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
 
@@ -2327,7 +2327,9 @@ Reliability: отказ LLM/embedding/Email/Telegram/S3/DB, interrupted SSE, rol
 
 PR template `.github/pull_request_template.md`: Task/summary/linked FR-NFR-BR-AC-ADR/verification commands & actual results/unrun & reason/DB-API changes/security impact/known issues/status. Codex self-review diff, GitHub Actions checks, владелец принимает merge; независимое review проводится по AGENTS.md и не заменяет тесты.
 
-Одна основная сессия на задачу по умолчанию, продолжать исправления в ней; новая сессия для следующего блока или очистки нерелевантного контекста. Для независимого review используй отдельный контекст по AGENTS.md. Preflight: актуальная ветка/main, состояние Git, AGENTS, ROADMAP task, применимые PROJECT/ARCHITECTURE/design, dependencies/OD/SPK, affected code/tests; краткий план, Scope, проверки, diff, отчёт. Не читать весь репозиторий без нужды, но не пропускать обязательные правила. Не начинать задачу заново после прерывания: проверить рабочую ветку и фактический код/последний отчёт, сохранить незавершённую работу. Формат отчёта: Task, Status, Implemented, Changes, Verification (команды, actual results, skipped/reasons), Acceptance, Decisions, Blockers, Git, Next. Не выдавать неподтверждённые проверки за успех. Репозиторий, не история чата, — источник состояния.
+Одна основная сессия на задачу по умолчанию, исправления по запросу владельца продолжаются в ней. `implement-task` останавливается на IN_REVIEW после обязательных локальных проверок и self-review. Для независимого ревью владелец вручную запускает `review-task` в отдельной обычной сессии Codex по AGENTS.md. Ревью выполняется read-only, без субагентов. Исправления и повторное ревью требуют отдельных запросов владельца.
+
+Preflight: актуальная ветка/main, состояние Git, AGENTS, ROADMAP task, применимые PROJECT/ARCHITECTURE/design, dependencies/OD/SPK, affected code/tests; краткий план, Scope, проверки, diff, отчёт. Не читать весь репозиторий без нужды, но не пропускать обязательные правила. Не начинать задачу заново после прерывания: проверить рабочую ветку и фактический код/последний отчёт, сохранить незавершённую работу. Формат отчёта: Task, Status, Implemented, Changes, Verification (команды, actual results, skipped/reasons), Acceptance, Decisions, Blockers, Git, Next. Не выдавать неподтверждённые проверки за успех. Репозиторий, не история чата, — источник состояния.
 
 Шаблоны запросов (после AGENTS):
 
@@ -2335,7 +2337,7 @@ PR template `.github/pull_request_template.md`: Task/summary/linked FR-NFR-BR-AC
 
 > Продолжи TASK-ID: проверь Git, незавершённые изменения и последний отчёт; сопоставь код с критериями. Не начинай заново и не удаляй существующие изменения без разрешения; закончи оставшееся и проверь.
 
-> Независимый review TASK-ID: diff с main, требования/ADR, security/concurrency/tests/Scope; дефекты по серьёзности с файлами и воспроизведением; код не менять, указать непроверенные предположения.
+> В отдельной сессии выполни `$review-task TASK-ID`. Проверь полный diff между BASE_SHA и REVIEW_SHA по применимым требованиям и AC. Приложены результаты проверок указанной ревизии.
 
 Git: код, миграции, lockfiles, configs, .env.example, generated OpenAPI TS types, tests/fixtures, prompts, Golden Dataset, разрешённые материалы, очищенные значимые отчёты и docs. Вне Git: реальные .env/secrets, node_modules/.venv/caches/volumes, private dumps, model weights, большие логи/reports/traces, PII/backups. Перед публичностью проверить историю, PR/CI artifacts, license/rights; отозвать раскрытые ключи, очистка истории только согласованно. English code/IDs/filenames/commits/README; Russian UI/technical docs. Корневой AGENTS.md подготовить после ROADMAP и до FND-01: context/source priority, task workflow, architecture/backend/frontend/AI/security/testing/Git, decision policy/context efficiency/report. Поддеревья AGENTS только при необходимости.
 

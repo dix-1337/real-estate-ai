@@ -17,9 +17,11 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.identity.registration import Registration
 from real_estate_ai.modules.identity.router import router as identity_router
 from real_estate_ai.modules.identity.security import PasswordVerifier
 from real_estate_ai.modules.identity.services import Identity
+from real_estate_ai.modules.identity.verification_mail import register_verification_mail
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -49,6 +51,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 app.state.db_sessions,
                 passwords,
                 app.state.settings.identity_rate_key.get_secret_value(),
+            )
+            app.state.registration = Registration(
+                app.state.identity,
+                register_verification_mail(app.state.queue, app.state.settings),
+                app.state.settings.security_marker_dir,
             )
             app.state.ready = True
             yield

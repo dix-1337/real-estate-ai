@@ -1,7 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -27,8 +28,10 @@ export function LoginForm() {
     z.infer<typeof credentials>
   >();
   const { errors, isSubmitting } = formState;
+  const [needsVerification, setNeedsVerification] = useState(false);
 
   async function submit(input: z.infer<typeof credentials>) {
+    setNeedsVerification(false);
     const parsed = credentials.safeParse(input);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
@@ -51,6 +54,11 @@ export function LoginForm() {
           message = "Неверный Email или пароль.";
         }
         if (error.status === 403) message = "Сессия изменилась. Отправьте форму ещё раз.";
+        if (error.code === "EMAIL_NOT_VERIFIED") {
+          message = "Подтвердите Email по ссылке из письма.";
+          setNeedsVerification(true);
+        }
+        if (error.code === "ACCOUNT_BLOCKED") message = "Аккаунт заблокирован.";
         if (error.status === 422) message = "Проверьте формат Email.";
         if (error.status === 429) message = "Слишком много попыток. Попробуйте позже.";
       }
@@ -75,6 +83,9 @@ export function LoginForm() {
         </label>
         {errors.password && <p role="alert">{errors.password.message}</p>}
         {errors.root && <p role="alert">{errors.root.message}</p>}
+        {needsVerification && (
+          <Link className="underline" href="/register#resend">Запросить новое письмо</Link>
+        )}
         <button className="rounded border px-4 py-2" disabled={isSubmitting}>
           {isSubmitting ? "Вход…" : "Войти"}
         </button>

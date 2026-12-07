@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from os import getenv
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -24,6 +25,9 @@ class Settings(BaseModel):
     identity_origin: str = "http://127.0.0.1:3000"
     identity_secure: bool = False
     identity_rate_key: SecretStr = SecretStr(LOCAL_RATE_KEY)
+    security_marker_dir: Path = Path("/app/security-ledger/markers")
+    smtp_host: str = "127.0.0.1"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
 
     @model_validator(mode="after")
     def validate_identity(self) -> Settings:
@@ -71,5 +75,10 @@ class Settings(BaseModel):
                 or f"http://127.0.0.1:{getenv('REA_FRONTEND_PORT') or '3000'}",
                 "identity_secure": getenv("REA_IDENTITY_SECURE", "false"),
                 "identity_rate_key": getenv("REA_IDENTITY_RATE_KEY", LOCAL_RATE_KEY),
+                "security_marker_dir": getenv(
+                    "REA_SECURITY_MARKER_DIR", defaults.security_marker_dir
+                ),
+                "smtp_host": getenv("REA_SMTP_HOST", defaults.smtp_host),
+                "smtp_port": getenv("REA_SMTP_PORT") or defaults.smtp_port,
             }
         )

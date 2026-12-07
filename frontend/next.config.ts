@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "no-referrer" },
       { key: "X-Robots-Tag", value: "noindex" },
     ];
-    return ["/login", "/account/profile", "/agent/profile", "/admin/profile"].map((source) => ({
+    return ["/login", "/register", "/verify-email", "/account/profile", "/agent/profile", "/admin/profile"].map((source) => ({
       source,
       headers: privateHeaders,
     }));

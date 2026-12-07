@@ -49,6 +49,10 @@ docker compose run --rm backend /app/.venv/bin/python -m real_estate_ai.modules.
 See the [Identity deployment notes](docs/DEPLOYMENT.md#identity) for the exact
 origin, cookie mode, and security ledger settings.
 
+Open [client registration](http://127.0.0.1:3000/register) using a synthetic
+email address. Open the verification link in Mailpit and enter the password
+from registration. Sign in after verification.
+
 For hybrid development, start the data services with
 `docker compose up -d --build --wait postgres object-storage mailpit`, then run these PowerShell
 commands from the repository root. Use `../.env` if you configured overrides.
@@ -66,6 +70,11 @@ uv run --locked --env-file ../.env.example uvicorn --app-dir src --factory real_
 To also run the worker on the host, open a second PowerShell session in
 `backend`, set `$env:PYTHONPATH = 'src'`, and run
 `uv run --locked --env-file ../.env.example python -m real_estate_ai.worker`.
+
+For registration and email verification on Windows, run the backend and worker
+in Compose and run Next.js on the host. Start the services from the repository
+root with `docker compose up -d --build --wait backend worker mailpit`.
+The backend writes security markers to the Linux volume.
 
 ### Frontend checks
 

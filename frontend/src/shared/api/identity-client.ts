@@ -6,6 +6,9 @@ type Logout = paths["/api/v1/auth/logout"]["post"];
 type SessionContext = Bootstrap["responses"][200]["content"]["application/json"];
 type LoginBody = Login["requestBody"]["content"]["application/json"];
 type LogoutBody = Logout["requestBody"]["content"]["application/json"];
+type Register = paths["/api/v1/auth/register"]["post"];
+type Resend = paths["/api/v1/auth/resend-verification"]["post"];
+type Verify = paths["/api/v1/auth/verify-email"]["post"];
 
 export class IdentityRequestError extends Error {
   constructor(readonly status: number, readonly code?: string) {
@@ -44,4 +47,22 @@ export async function login(body: LoginBody, csrf: string): Promise<SessionConte
 export async function logout(csrf: string) {
   const body: LogoutBody = {};
   await post("/api/v1/auth/logout", body, csrf);
+}
+
+export async function registerClient(
+  body: Register["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/auth/register", body, csrf);
+}
+
+export async function resendVerification(
+  body: Resend["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/auth/resend-verification", body, csrf);
+}
+
+export async function verifyEmail(
+  body: Verify["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/auth/verify-email", body, csrf);
 }

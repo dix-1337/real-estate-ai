@@ -17,6 +17,22 @@ async def server_time(db: AsyncSession) -> datetime:
     return (await db.execute(text("SELECT clock_timestamp()"))).scalar_one()
 
 
+async def lock_email(db: AsyncSession, email: str) -> None:
+    """Serialize claims for an address across account creation and email confirmation."""
+    await execute(db, "SELECT pg_advisory_xact_lock(hashtextextended(:email, 21105))", email=email)
+
+
+async def email_claimed(db: AsyncSession, email: str) -> bool:
+    return (
+        await one(
+            db,
+            "SELECT id FROM accounts WHERE email = :email OR pending_email = :email LIMIT 1",
+            email=email,
+        )
+        is not None
+    )
+
+
 async def audit(
     db: AsyncSession, action: str, outcome: str, account_id: UUID | None, trace_id: str | None
 ) -> None:

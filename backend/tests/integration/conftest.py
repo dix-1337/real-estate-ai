@@ -10,7 +10,7 @@ from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 
 from real_estate_ai.config import Settings
-from real_estate_ai.modules.identity import markers, recovery, registration
+from real_estate_ai.modules.identity import markers, profile, recovery, registration
 
 DB_IMAGE = "real-estate-ai-postgres:17.12"
 TEST_DATABASE = "real_estate_test"
@@ -35,6 +35,7 @@ def identity_mail_settings(database, migration_config, tmp_path, monkeypatch):
     if not hasattr(os, "O_DIRECTORY"):
         monkeypatch.setattr(registration, "sync_directory", lambda path: None)
         monkeypatch.setattr(recovery, "check_marker_directory", lambda path: None)
+        monkeypatch.setattr(profile, "check_marker_directory", lambda path: None)
         records = {}
 
         def publish(path, account, change, previous):

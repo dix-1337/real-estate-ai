@@ -14,7 +14,7 @@ from real_estate_ai.infrastructure.queue import enqueue_in_transaction
 from .markers import publish_security_change, sync_directory
 from .public import Actor, IdentityError
 from .rate_limits import Bucket
-from .repositories import audit, execute, one, server_time
+from .repositories import audit, email_claimed, execute, lock_email, one, server_time
 from .security import new_password, normalize_password, token_digest
 from .services import Cookies, Identity, lock_accounts, require_guest, revalidate_actor
 from .verification_mail import (
@@ -142,6 +142,9 @@ class Registration:
         account_id, change = uuid4(), uuid4()
         async with self.sessions.begin() as db:
             await revalidate_actor(db, guest)
+            await lock_email(db, email)
+            if await email_claimed(db, email):
+                return None
             now = await server_time(db)
             return await one(
                 db,

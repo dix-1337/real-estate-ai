@@ -10,15 +10,20 @@ from starlette.requests import ClientDisconnect
 
 from real_estate_ai.problems import Problem, problem_response
 
+from .profile import Profile
 from .public import IdentityError
 from .recovery import PasswordRecovery
 from .registration import Registration
 from .schemas import (
     Accepted,
     AccountProfile,
+    ChangeEmailBody,
+    ChangePasswordBody,
+    ConfirmEmailBody,
     EmptyBody,
     ForgotPasswordBody,
     LoginBody,
+    ProfilePatch,
     RegisterBody,
     ResendVerificationBody,
     ResetPasswordBody,
@@ -129,6 +134,10 @@ def password_recovery(request: Request) -> PasswordRecovery:
     return request.app.state.password_recovery
 
 
+def profile(request: Request) -> Profile:
+    return request.app.state.profile
+
+
 def validated_email(email: str) -> str:
     try:
         return canonical_email(email)
@@ -152,6 +161,17 @@ error_responses = {
     )
 }
 router = APIRouter(prefix="/api/v1/auth", route_class=IdentityRoute, responses=error_responses)
+account_router = APIRouter(
+    prefix="/api/v1/account",
+    route_class=IdentityRoute,
+    responses={
+        **error_responses,
+        409: {
+            "description": "Conflict",
+            "content": {"application/problem+json": {"schema": Problem.model_json_schema()}},
+        },
+    },
+)
 
 
 @router.post("/bootstrap")
@@ -255,3 +275,52 @@ async def reset_password(request: Request, body: ResetPasswordBody) -> Response:
         request.state.trace_id,
     )
     return Response(status_code=204)
+
+
+@account_router.patch("/profile")
+async def update_profile(request: Request, body: ProfilePatch) -> AccountProfile:
+    return await profile(request).patch(cookies(request), csrf_header(request), peer(request), body)
+
+
+def clear_account_cookie(request: Request) -> Response:
+    response = Response(status_code=204)
+    auth, _ = cookie_names(request)
+    response.delete_cookie(auth, **cookie_options(request))
+    return response
+
+
+@account_router.post("/change-password", status_code=204)
+async def change_password(request: Request, body: ChangePasswordBody) -> Response:
+    await profile(request).change_password(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        body.current_password.get_secret_value(),
+        body.new_password.get_secret_value(),
+        request.state.trace_id,
+    )
+    return clear_account_cookie(request)
+
+
+@account_router.post("/change-email", status_code=202)
+async def change_email(request: Request, body: ChangeEmailBody) -> Accepted:
+    await profile(request).request_email(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        body.current_password.get_secret_value(),
+        validated_email(body.new_email),
+    )
+    return Accepted()
+
+
+@account_router.post("/confirm-email", status_code=204)
+async def confirm_email(request: Request, body: ConfirmEmailBody) -> Response:
+    await profile(request).confirm_email(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        body.token.get_secret_value(),
+        request.state.trace_id,
+    )
+    return clear_account_cookie(request)

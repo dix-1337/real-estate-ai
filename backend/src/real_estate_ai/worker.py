@@ -16,6 +16,8 @@ from real_estate_ai.infrastructure.queue import (
 )
 from real_estate_ai.modules.identity.tasks import register_identity_tasks
 from real_estate_ai.modules.identity.verification_mail import (
+    register_email_change_mail,
+    register_email_change_notice,
     register_recovery_mail,
     register_verification_mail,
 )
@@ -61,6 +63,8 @@ def main() -> None:
     register_identity_tasks(app, settings)
     register_verification_mail(app, settings)
     register_recovery_mail(app, settings)
+    register_email_change_mail(app, settings)
+    register_email_change_notice(app, settings)
     asyncio.run(run_worker(app), loop_factory=database_loop_factory)
 
 

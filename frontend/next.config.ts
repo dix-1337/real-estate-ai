@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex" },
     ];
     return [
-      "/login", "/register", "/verify-email", "/forgot-password", "/reset-password",
+      "/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/confirm-email",
       "/account/profile", "/agent/profile", "/admin/profile",
     ].map((source) => ({
       source,

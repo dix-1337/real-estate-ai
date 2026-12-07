@@ -5,6 +5,7 @@ import type { components } from "@/shared/api/schema";
 import { getServerAccount } from "@/shared/api/server";
 
 import { LogoutButton } from "./logout-button";
+import { ChangeEmailForm, ChangePasswordForm, ProfileEditor } from "./profile-forms";
 import { profilePaths } from "./profile-paths";
 
 type Role = components["schemas"]["AccountProfile"]["role"];
@@ -24,10 +25,10 @@ export async function ProfilePage({ role }: { role: Role }) {
   return (
     <main className="mx-auto grid max-w-xl gap-4 p-8">
       <h1 className="text-2xl font-semibold">Профиль</h1>
-      {(profile.first_name || profile.last_name) &&
-        <p>{[profile.first_name, profile.last_name].filter(Boolean).join(" ")}</p>}
-      <p>{profile.email}</p>
-      {profile.phone && <p>{profile.phone}</p>}
+      <p>Подтверждённый Email: <span>{profile.email}</span></p>
+      <ProfileEditor profile={profile} />
+      <ChangePasswordForm accountId={profile.id} />
+      <ChangeEmailForm accountId={profile.id} />
       <LogoutButton accountId={profile.id} />
     </main>
   );

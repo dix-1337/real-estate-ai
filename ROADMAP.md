@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED после успешного CI и merge IDN-02. До merge — 11/87 DONE и 6/14 SPK PASSED.
-- Active task: IDN-03, регистрация Client и подтверждение Email.
+- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED. После успешного CI и merge IDN-03 — 13/87 DONE.
+- Active task: IDN-03 принят владельцем, ожидает успешного CI и merge.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой [AGENTS.md](AGENTS.md) v1.3 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -388,7 +388,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-03 — Client Registration & Email Verification
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** IN_REVIEW\
+**Stage:** A02 · **Type:** FEATURE · **Status:** DONE (после успешного CI и merge)\
 **Dependencies:** IDN-02, FND-08, SG-A01  
 **Design Prerequisites:** OD-04/05/06; правила токенов и служебной почты.
 
@@ -414,7 +414,9 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Backend после исправлений.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 30 passed, 82% покрытия, включая PostgreSQL Testcontainers и миграции. Перед прогоном запущен остановленный Docker Desktop. Сбои из предыдущего кэша pytest не воспроизвелись. Причина прошлых сбоев не подтверждена без traceback.
 - **Проверки исправлений от 2026-12-05.** 10 целевых backend-тестов, 9 Chromium E2E в production Compose и OpenAPI drift прошли. На Linux-томе подтверждено восстановление с новой ссылкой до и после записи маркера. Повторное независимое ревью ожидается в отдельной сессии.
 
-- **Дополнительное исправление P2 (база `5e0b001`).** Прямая `psycopg.OperationalError` при проверке владения заданием после SMTP обрабатывается существующей стратегией retry (до трёх попыток, задержки 30/120 с в пределах срока операции). Если SMTP принял письмо, а фиксация результата откатилась, повтор может доставить второе письмо и отзывает прежний токен при выпуске нового. Регрессионный тест внедряет ошибку на уровне Psycopg после SMTP-успеха и проверяет постановку повтора, повторную доставку и отклонение прежнего токена. Целевой pytest прошёл. Полный `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 31 passed, 82% покрытия. Ruff check/format прошли. Повторное независимое ревью ожидается вручную.
+- **Дополнительное исправление P2 (база `5e0b001`).** Прямая `psycopg.OperationalError` при проверке владения заданием после SMTP обрабатывается существующей стратегией retry (до трёх попыток, задержки 30/120 с в пределах срока операции). Если SMTP принял письмо, а фиксация результата откатилась, повтор может доставить второе письмо и отзывает прежний токен при выпуске нового. Регрессионный тест внедряет ошибку на уровне Psycopg после SMTP-успеха и проверяет постановку повтора, повторную доставку и отклонение прежнего токена. Целевой pytest прошёл. Полный `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term -q --tb=short` — 31 passed, 82% покрытия. Ruff check/format прошли.
+
+- **Независимое ревью и приёмка (2026-12-07).** База задачи `dce0b91`, первичное ревью `8d67056`. Владелец принял IDN-03 и подтвердил закрытие всех четырёх замечаний на `f23da91`, включая обработку прямой ошибки Psycopg после SMTP. DONE вступает в силу после успешного CI на итоговой ревизии PR и merge владельцем.
 
 #### IDN-04 — Password Recovery
 

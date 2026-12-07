@@ -33,8 +33,8 @@ Must — все требования §6.1 PROJECT, включая качест�
 
 ## 2. Project Progress
 
-- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 12/87 DONE, SPK 7/14 PASSED. После успешного CI и merge IDN-03 — 13/87 DONE.
-- Active task: IDN-03 принят владельцем, ожидает успешного CI и merge.
+- Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 13/87 DONE, SPK 7/14 PASSED. IDN-03 влит в `main` через PR #13.
+- IDN-04 принята владельцем. После успешного CI и merge — 14/87 задач A в статусе DONE.
 - Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой [AGENTS.md](AGENTS.md) v1.4 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
@@ -420,7 +420,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-04 — Password Recovery
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** PLANNED  
+**Stage:** A02 · **Type:** FEATURE · **Status:** DONE (после успешного CI и merge)\
 **Dependencies:** IDN-02, IDN-03, SG-A01  
 **Design Prerequisites:** OD-04/05/06.
 
@@ -434,7 +434,24 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 **Verification:** Unit, integration, E2E, concurrent token replay.
 
-**Evidence:** — (не выполнено).
+**Evidence (2026-12-07, база `9371fb8`, Windows / PowerShell, Python 3.14.10, PostgreSQL 17.12 и Linux Compose).**
+
+- **Критерии IDN-04 и IDN-T03.** [Проверки восстановления](backend/tests/integration/test_recovery.py) подтвердили одинаковый `202` для активного, заблокированного, ожидающего подтверждения и отсутствующего адресов, отдельные лимиты по Email, аккаунту, гостевой сессии и сетевому адресу, срок 30 минут и отказ для просроченного, повторного и неподходящего токена. При двух параллельных сбросах прошёл один, с одной записью аудита. Старый пароль и две ранее открытые сессии потеряли доступ. Проверены откат постановки письма, отказ до публикации маркера и откат после неё. Повтор завершает операцию только с исходным токеном и выбранным паролем.
+- **Целевые и frontend-проверки.** `uv run --directory backend --locked pytest tests/test_identity.py tests/integration/test_recovery.py -q` — 8 passed. `uv run --directory backend --locked ruff check` и `ruff format --check` прошли. `npm --prefix frontend run lint`, `run typecheck` и `test` прошли на Windows (Node 24.13.1, npm 11.8.0, Vitest 7 passed). `docker compose --env-file .env.example -p rea-idn04-verification build` и `up -d --no-build --wait --wait-timeout 120` прошли с закреплёнными образами, включая frontend build на Node 24.22.3 и миграцию `0004`.
+- **Backend-регрессия.** `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term-missing` с `PGCONNECT_TIMEOUT=3` для локального теста недоступной БД — 34 passed, 84% общего покрытия и 98% для `recovery.py`. Проверка миграций на PostgreSQL включала подъём до `0004` и откат до `base`. В интеграционных тестах Windows запись маркера подменена, реальная запись проверена Chromium-сценарием в Linux Compose.
+- **Chromium, OpenAPI и логи.** `npm --prefix frontend run test:e2e` — 10 passed в изолированном Compose с Mailpit и синтетическими аккаунтами. Проверены настоящая доставка, удаление фрагмента URL, отзыв сессии, отказ старого пароля и вход с новым. `npm --prefix tools/openapi run check -- http://127.0.0.1:58004/openapi.json` прошёл. В логах backend и worker отсутствовали все 11 проверенных кодов из тестовых писем. Замер `forgot-password` в контейнере дал медианы 15,1 мс для активного и 13,2 мс для отсутствующего адреса при 10 запросах на группу, во всех случаях с одинаковым ответом.
+- **Связанные требования и оставшиеся проверки.** Проверены сценарий FR-AUTH-03 / UC-07 и применимые части AC-06/23, NFR-SEC-01/05 и ADR-71. Перенос гостевого диалога по AC-09 относится к AIC-07. Если прерванный сброс уже нельзя завершить исходным токеном, аккаунт остаётся закрытым по протоколу журнала. Режим подтверждённого аварийного восстановления относится к IDN-07. Независимое ревью и CI ожидаются.
+- **Self-review.** Проверен полный diff от базы, включая новые файлы, контракты и миграцию. `git diff --check`, `git diff --cached --check` и Gitleaks 8.30.0 (`git --staged --redact=100`) прошли.
+
+**Исправления по независимому ревью `17ebf4f` (2026-12-07).**
+
+- Срок токена проверяется под блокировками при резервировании. Финальная транзакция сверяет тот же токен, версию аккаунта и резервирование и может завершить допущенный сброс после истечения срока. Очистка пропускает зарезервированный токен до завершения операции. Новый запрос с истёкшим или использованным токеном отклоняется. Если процесс прерван и безопасный повтор уже невозможен, действует протокол аварийного восстановления из §10 дизайна Identity.
+- Сбой `enqueue` откатывает отзыв старой ссылки, новую операцию и строку задания. Для активного и неизвестного адресов сохраняется одинаковый `202` и тело ответа. Диагностика содержит событие и `trace_id` без адреса, токена или текста исключения.
+- Перед резервированием backend проверяет, что на томе журнала можно создать и синхронизировать временный файл. При отказе проверка возвращает `503`, прежний пароль и токен сохраняются. [README](README.md#run-locally) описывает запуск backend и worker в Compose на Windows.
+- `uv run --directory backend --locked pytest tests/integration/test_recovery.py -q` — 5 passed на PostgreSQL, включая три сценария P2. Ruff lint/format, изолированные Compose build/start, Chromium с Mailpit (10 passed) и проверка OpenAPI drift прошли. Статус `IN_REVIEW`, ожидается повторное независимое ревью.
+- `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term-missing` с `PGCONNECT_TIMEOUT=3` — 36 passed, общее покрытие 84%, `recovery.py` — 97%. Сверены исправления и полный diff от базы `9371fb8`. `git diff --check`, `git diff --cached --check` и проверка секретов Gitleaks 8.30.0 прошли.
+
+**Повторное независимое ревью и приёмка (2026-12-07).** Владелец подтвердил базу `9371fb82304f878c968c454a5f6075f998085976`, проверенную ревизию `c168239ccadb00163b2ff5886dc2f2d0a6342266` и диапазон `17ebf4f8..c168239c`. Закрыты все три замечания P2 по TTL, сбою очереди и проверке журнала на Windows. Подтверждены 5 целевых тестов, 36 backend-тестов и 10 Chromium E2E. Владелец принял IDN-04. DONE вступает в силу после успешного CI итоговой ревизии PR и merge владельцем.
 
 #### IDN-05 — Account Profile Management
 

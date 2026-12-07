@@ -1,13 +1,16 @@
+import os
 import time
 from pathlib import Path
 
 import psycopg
 import pytest
+from alembic import command
 from alembic.config import Config
 from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 
 from real_estate_ai.config import Settings
+from real_estate_ai.modules.identity import markers, recovery, registration
 
 DB_IMAGE = "real-estate-ai-postgres:17.12"
 TEST_DATABASE = "real_estate_test"
@@ -19,6 +22,28 @@ def migration_config(database):
     config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     config.attributes["settings"] = database
     return config
+
+
+@pytest.fixture
+def identity_mail_settings(database, migration_config, tmp_path, monkeypatch):
+    command.upgrade(migration_config, "head")
+    queue = Config(str(Path(migration_config.config_file_name)), ini_section="queue")
+    queue.attributes["settings"] = database
+    command.upgrade(queue, "head")
+    # Windows tests exercise the protocol around PostgreSQL. Chromium against Linux
+    # Compose exercises fsync and the actual journal implementation.
+    if not hasattr(os, "O_DIRECTORY"):
+        monkeypatch.setattr(registration, "sync_directory", lambda path: None)
+        monkeypatch.setattr(recovery, "check_marker_directory", lambda path: None)
+        records = {}
+
+        def publish(path, account, change, previous):
+            if records.get(account) != change:
+                assert records.get(account) == previous
+                records[account] = change
+
+        monkeypatch.setattr(markers, "publish_marker", publish)
+    return database.model_copy(update={"security_marker_dir": tmp_path})
 
 
 @pytest.fixture

@@ -11,14 +11,17 @@ from starlette.requests import ClientDisconnect
 from real_estate_ai.problems import Problem, problem_response
 
 from .public import IdentityError
+from .recovery import PasswordRecovery
 from .registration import Registration
 from .schemas import (
     Accepted,
     AccountProfile,
     EmptyBody,
+    ForgotPasswordBody,
     LoginBody,
     RegisterBody,
     ResendVerificationBody,
+    ResetPasswordBody,
     SessionContext,
     VerifyEmailBody,
 )
@@ -122,6 +125,10 @@ def registration(request: Request) -> Registration:
     return request.app.state.registration
 
 
+def password_recovery(request: Request) -> PasswordRecovery:
+    return request.app.state.password_recovery
+
+
 def validated_email(email: str) -> str:
     try:
         return canonical_email(email)
@@ -220,6 +227,31 @@ async def verify_email(request: Request, body: VerifyEmailBody) -> Response:
         peer(request),
         body.token.get_secret_value(),
         body.password.get_secret_value(),
+        request.state.trace_id,
+    )
+    return Response(status_code=204)
+
+
+@router.post("/forgot-password", status_code=202)
+async def forgot_password(request: Request, body: ForgotPasswordBody) -> Accepted:
+    await password_recovery(request).request(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        validated_email(body.email),
+        request.state.trace_id,
+    )
+    return Accepted()
+
+
+@router.post("/reset-password", status_code=204)
+async def reset_password(request: Request, body: ResetPasswordBody) -> Response:
+    await password_recovery(request).reset(
+        cookies(request),
+        csrf_header(request),
+        peer(request),
+        body.token.get_secret_value(),
+        body.new_password.get_secret_value(),
         request.state.trace_id,
     )
     return Response(status_code=204)

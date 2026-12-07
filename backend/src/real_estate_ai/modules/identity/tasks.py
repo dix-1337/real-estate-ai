@@ -25,8 +25,9 @@ CLEANUP = (
     """,
     """
     DELETE FROM account_tokens WHERE id IN (
-        SELECT id FROM account_tokens WHERE operation_expires_at <= :now
-        ORDER BY operation_expires_at LIMIT :batch FOR UPDATE SKIP LOCKED
+        SELECT t.id FROM accounts AS a JOIN account_tokens AS t ON t.account_id = a.id
+        WHERE t.operation_expires_at <= :now AND a.pending_reset_token_id IS DISTINCT FROM t.id
+        ORDER BY t.operation_expires_at LIMIT :batch FOR UPDATE OF a SKIP LOCKED
     )
     """,
     """

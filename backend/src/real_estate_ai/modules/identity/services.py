@@ -167,6 +167,13 @@ async def resolve_login_session(
     return current
 
 
+async def require_guest(db: AsyncSession, cookies: Cookies, csrf: str | None) -> Actor:
+    current = await resolve_login_session(db, cookies, csrf)
+    if current.actor.kind != "guest":
+        raise IdentityError(HTTPStatus.FORBIDDEN, "ACCESS_DENIED")
+    return current.actor
+
+
 async def revalidate_actor(db: AsyncSession, actor: Actor) -> None:
     """Check a server-derived actor under locks inside the caller's transaction."""
     account = None

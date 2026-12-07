@@ -9,6 +9,8 @@ type LogoutBody = Logout["requestBody"]["content"]["application/json"];
 type Register = paths["/api/v1/auth/register"]["post"];
 type Resend = paths["/api/v1/auth/resend-verification"]["post"];
 type Verify = paths["/api/v1/auth/verify-email"]["post"];
+type ForgotPassword = paths["/api/v1/auth/forgot-password"]["post"];
+type ResetPassword = paths["/api/v1/auth/reset-password"]["post"];
 
 export class IdentityRequestError extends Error {
   constructor(readonly status: number, readonly code?: string) {
@@ -65,4 +67,16 @@ export async function verifyEmail(
   body: Verify["requestBody"]["content"]["application/json"], csrf: string,
 ) {
   await post("/api/v1/auth/verify-email", body, csrf);
+}
+
+export async function forgotPassword(
+  body: ForgotPassword["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/auth/forgot-password", body, csrf);
+}
+
+export async function resetPassword(
+  body: ResetPassword["requestBody"]["content"]["application/json"], csrf: string,
+) {
+  await post("/api/v1/auth/reset-password", body, csrf);
 }

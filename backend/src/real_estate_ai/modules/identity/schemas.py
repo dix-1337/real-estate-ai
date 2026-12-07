@@ -36,6 +36,15 @@ class VerifyEmailBody(EmptyBody):
     password: SecretStr = Field(json_schema_extra={"maxLength": 512})
 
 
+class ForgotPasswordBody(EmptyBody):
+    email: str = Field(max_length=1024)
+
+
+class ResetPasswordBody(EmptyBody):
+    token: SecretStr
+    new_password: SecretStr = Field(max_length=512)
+
+
 class Accepted(BaseModel):
     accepted: Literal[True] = True
 

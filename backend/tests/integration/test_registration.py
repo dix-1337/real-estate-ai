@@ -1,18 +1,14 @@
 import asyncio
-import os
 import re
 from datetime import timedelta
 from email import policy
 from email.parser import BytesParser
 from http import HTTPStatus
-from pathlib import Path
 from threading import Event
 from uuid import UUID
 
 import psycopg
 import pytest
-from alembic import command
-from alembic.config import Config
 from procrastinate.jobs import Status
 from sqlalchemy.exc import OperationalError
 from test_identity_postgres import ORIGIN, PATH, client, guest, insert_account, login, run
@@ -37,24 +33,8 @@ BODY = {
 
 
 @pytest.fixture
-def registration_settings(database, migration_config, tmp_path, monkeypatch):
-    command.upgrade(migration_config, "head")
-    queue = Config(str(Path(migration_config.config_file_name)), ini_section="queue")
-    queue.attributes["settings"] = database
-    command.upgrade(queue, "head")
-    # Windows tests exercise the protocol around PostgreSQL. Chromium against Linux
-    # Compose exercises fsync and the actual journal implementation.
-    if not hasattr(os, "O_DIRECTORY"):
-        monkeypatch.setattr(registration, "sync_directory", lambda path: None)
-        markers = {}
-
-        def publish(path, account, change, previous):
-            if markers.get(account) != change:
-                assert markers.get(account) == previous
-                markers[account] = change
-
-        monkeypatch.setattr(registration, "publish_marker", publish)
-    return database.model_copy(update={"security_marker_dir": tmp_path})
+def registration_settings(identity_mail_settings):
+    return identity_mail_settings
 
 
 async def post(http, route, csrf, body):

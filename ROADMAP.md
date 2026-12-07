@@ -34,7 +34,7 @@ Must — все требования §6.1 PROJECT, включая качест�
 ## 2. Project Progress
 
 - Milestones 1/6 (M1), A stages 1/11 (SG-A01), A tasks 14/87 DONE, SPK 7/14 PASSED. IDN-04 влита в `main` через PR #15.
-- IDN-05 в статусе IN_REVIEW в рабочей ветке. Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
+- IDN-05 принята владельцем. После успешного CI итоговой ревизии PR и merge — 15/87 задач A в статусе DONE. Следующие задачи PLANNED. Остальные Stage Gates NOT_STARTED. Требования PLANNED (исключительно B — DEFERRED_B).
 - Корневой [AGENTS.md](AGENTS.md) v1.4 согласован, режим работы Codex — Local / Full access. Приватность GitHub-репозитория подтверждена владельцем. Версии будущих интеграций, провайдеры, ресурсы, лицензия, бюджет и остальные открытые части OD требуют отдельных решений.
 
 Обновлять краткий блок по фактическим статусам, а не процентам трудозатрат. Отдельно отслеживать milestones, stages, tasks, requirements coverage. Ветка main — каноническое состояние; незавершённое состояние рабочей ветки/PR отражается в отчёте. Не создавать отдельный dashboard.
@@ -454,7 +454,7 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 
 #### IDN-05 — Account Profile Management
 
-**Stage:** A02 · **Type:** FEATURE · **Status:** IN_REVIEW\
+**Stage:** A02 · **Type:** FEATURE · **Status:** DONE (после успешного CI и merge)\
 **Dependencies:** IDN-02, IDN-03, SG-A01  
 **Design Prerequisites:** OD-04/05; правила смены контактов.
 
@@ -483,6 +483,8 @@ Trivy 0.76.2 (`image --scanners vuln,secret --input` для локального
 - **Logout и конкурентное истечение сессии.** Клиент уточняет контекст после гостевого ответа bootstrap. Backend отзывает исходную сессию под блокировкой с проверкой её собственного CSRF. Гостевой CSRF и чужой Origin отклоняются. После ожидания блокировки Email повторно проверяются сессия и TTL токена. PostgreSQL-тест удерживал блокировку до истечения сессии и подтвердил `401`, отсутствие нового резерва и доступность аккаунта для другой сессии.
 - **Повторная проверка IDN-T04.** `uv run --directory backend --locked pytest tests/integration/test_profile.py -q --tb=short` — 7 passed. Полный `uv run --directory backend --locked pytest --cov=real_estate_ai --cov-branch --cov-report=term-missing -q --tb=short` с `PGCONNECT_TIMEOUT=3` — 43 passed, 85% общего покрытия. Ruff check/format, npm lint/typecheck, Vitest (9 passed) и OpenAPI drift прошли. Production-сборка и запуск изолированного Compose с PostgreSQL и Mailpit прошли. `npm --prefix frontend run test:e2e` — 14 passed, включая [три браузерных сценария](frontend/e2e/profile-retry.e2e.ts) с реальным журналом на Linux. На первом прогоне один тест захватил одновременно подсказку приложения и служебное уведомление Next.js. Локатор ограничен областью страницы, полный набор повторно прошёл на свежей тестовой БД.
 - **Self-review.** Проверен diff исправлений и полный diff IDN-05 от `d2380dce`. Контракты из `docs/design/IDENTITY.md`, миграции и зависимости сохранены. `git diff --check`, `git diff --cached --check` и Gitleaks 8.30.0 по staged diff прошли. Статус `IN_REVIEW`, ожидается повторное независимое ревью.
+
+**Повторное независимое ревью и приёмка (2026-12-07).** Владелец подтвердил базу `d2380dcee6686f00b34f362c9cac6688275c2aa7`, проверенную ревизию `e53755ec84e702d967fdf0502fbc2240e7c2076d` и диапазон `ec005f3d..e53755ec`. Закрыты все три замечания P2 о продолжении зарезервированной операции после перезагрузки, отзыве исходной сессии при logout и повторной проверке сессии после ожидания блокировки Email. Подтверждены 43 backend-теста, 7 целевых интеграционных тестов и 14 Chromium E2E. Владелец принял IDN-05. С момента проверенной ревизии изменена только запись о приёмке, поэтому используются результаты проверок указанной ревизии. DONE вступает в силу после успешного CI итоговой ревизии PR и merge владельцем.
 
 #### IDN-06 — User & Staff Administration
 

@@ -1,5 +1,6 @@
 """The active catalogue is the single source for the public site, clients and AI."""
 
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -169,19 +170,27 @@ async def search(
     )
 
 
-async def active_by_ids(db: AsyncSession, ids: list[UUID]) -> dict[UUID, Listing]:
+async def active_snapshots(
+    db: AsyncSession, ids: list[UUID]
+) -> dict[UUID, tuple[Listing, datetime]]:
     if not ids:
         return {}
     rows = (
         await db.execute(
             text(f"""
-            SELECT {COLUMNS} FROM properties p
+            SELECT {COLUMNS}, p.updated_at FROM properties p
             WHERE p.id = ANY(:ids) AND p.status = 'active'
         """),
             {"ids": ids},
         )
     ).mappings()
-    return {row.id: Listing.model_validate(row) for row in rows}
+    return {
+        row.id: (Listing.model_validate(dict(row), extra="ignore"), row.updated_at) for row in rows
+    }
+
+
+async def active_by_ids(db: AsyncSession, ids: list[UUID]) -> dict[UUID, Listing]:
+    return {uid: item for uid, (item, _) in (await active_snapshots(db, ids)).items()}
 
 
 async def lock_active(db: AsyncSession, property_id: UUID) -> str:

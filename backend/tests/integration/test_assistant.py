@@ -93,6 +93,15 @@ async def exercise(app, session, monkeypatch):
         assert response[-1]["turn"]["answer"]["listings"] == [first]
         async with sessions.begin() as db:
             await db.execute(
+                text("UPDATE properties SET price=2400, updated_at=clock_timestamp() WHERE id=:id"),
+                {"id": first["id"]},
+            )
+        updated = (await client.get(url)).json()["turns"]
+        assert not updated[0]["answer"]["listings"]
+        assert "изменились" in updated[0]["answer"]["text"]
+        assert "2 400 BYN" in updated[1]["answer"]["text"]
+        async with sessions.begin() as db:
+            await db.execute(
                 text("UPDATE properties SET status='inactive' WHERE id=:id"), {"id": first["id"]}
             )
         page = (await client.get(url)).json()

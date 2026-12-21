@@ -47,19 +47,25 @@ UNSUPPORTED = re.compile(
     r"\$|€|\b(?:usd|eur|rub)\b|доллар|евро|российск\w* руб|посуточ|на сутки|новостро"
     r"|студи[яюи]|первичк|вторичк|лифт|ремонт|лоджи|[эе]таж|спальн[ияи]|"
     r"у метро|метро|пешком|минут|рядом|вблизи|неподал[её]ку|школ|садик|с детьми|"
-    r"без залог|без комисси|не (?:в |на )?(?:центральн|фрунзенск|московск)|"
+    r"без залог|без комисси|\bили\b|\bне (?:в |на )?(?:" + "|".join(DISTRICTS) + r")|"
+    r"\b(?:брест|гродно|гомел|витебск|могилев|москв[ауые]\b|петербург|борисов|жодино|слуцк)|"
     r"не (?:покуп|аренд|дом|квартир|комнат)|кроме |исключи"
 )
 DETAIL = re.compile(
     r"эт(?:от|ой|ом|ого|у|а) (?:объект|дом|вариант|комнат|квартир)|подробнее|"
-    r"у (?:него|не[её])|характеристик|сколько стоит|какая цена|есть ли|что с |перв(?:ый|ом|ого)"
+    r"у (?:него|не[её])|характеристик|сколько стоит|какая цена|есть ли|что с "
+)
+NUMBERED = re.compile(
+    r"(?:№|#|номер\s*|(?:объект|вариант|объявлени)\w*\s+)\s*(\d{1,2})"
+    r"(?=\s*[.?!,]?$|\s+(?:из|в|с|есть|како\w*)\b)"
 )
 KNOWLEDGE = re.compile(
     r"агентств|правил|как (?:подать|попасть|оставить|запис|отмен|создать|узнать|оформ|сохра"
     r"|продолж|зарегистр|заброни)|заявк|записаться|просмотр|регистр|статус|"
     r"избранн|платеж|зал[оа]г|коммунальн|комисси|документ|ипотек|договор|валют"
     r"|расскажи о (?:район|минск)|расскажи про район|музей|парк\b|парки|"
-    r"(?:каки|чем|где|что |опиши).*район|что проверить|подтвердить|как начать"
+    r"(?:каки|чем|где|что |опиши|расскаж|сколько стоит|есть ли).*район|что проверить|"
+    r"подтвердить|как начать|(?:можно|разрешен\w*) ли .*?(?:животн|питомц)"
 )
 GOAL = re.compile(r"сня|сним|аренд|сдает|найм|куп|прода[жт]|приобрест|покуп")
 SEARCH = re.compile(r"найд|подбер|подбор|поиск|покаж|ищу|вариант|хочу|предлож|посовет")
@@ -92,6 +98,8 @@ def extract(message: str) -> dict:
     if districts:
         found["district"] = districts[0]
     rooms = ROOM_PATTERN.search(q)
+    if rooms and ROOM_PATTERN.search(q, rooms.end()):
+        raise ValueError("Multiple room counts")
     if rooms:
         word = rooms.group(1)
         found["rooms"] = int(word) if word.isdigit() else ROOMS[word]
@@ -104,10 +112,18 @@ def extract(message: str) -> dict:
         found["kind"] = "house"
     elif not rooms and re.search(r"\bкомнат(?:а|ы|у|е)?\b", q):
         found["kind"] = "room"
-    for match in RANGE.finditer(q):
+    ranges = list(RANGE.finditer(q))
+    for index, match in enumerate(ranges):
         bound, raw, unit, suffix = match.groups()
         if re.match(r"\s*(?:комн|[кk]-?ком|этаж)", q[match.end() :]):
             raise ValueError("Unsupported room range")
+        # A shared suffix applies to both bounds in "от 40 до 60 м²" or "от 120 до 200 тыс".
+        if bound == "от" and not unit and not suffix and index + 1 < len(ranges):
+            high = ranges[index + 1]
+            if high[1] == "до" and not q[match.end() : high.start()].strip():
+                suffix = high[4]
+                if number(raw, None) <= number(high[2], None):
+                    unit = high[3]
         dimension = (
             "area"
             if (suffix and re.match(MEASURE, suffix))
@@ -115,7 +131,10 @@ def extract(message: str) -> dict:
             else "price"
         )
         side = "min" if bound in {"от", "не менее", "не меньше", "минимум"} else "max"
-        found[f"{dimension}_{side}"] = number(raw, unit)
+        key = f"{dimension}_{side}"
+        if key in found:
+            raise ValueError("Ambiguous range")
+        found[key] = number(raw, unit)
     if "price_max" not in found and "price_min" not in found:
         match = re.search(AMOUNT + CURRENCY, q)
         if match:
@@ -132,7 +151,9 @@ def extract(message: str) -> dict:
             if re.search(r"(?:желательно|в идеале|предпочитаю|лучше)\s+(?:с\s+)?$", before):
                 prefer.append(key)
             else:
-                found[key] = not bool(re.search(r"(?:без|не нужна?|не нужны)\s+$", before))
+                found[key] = not bool(
+                    re.search(r"(?:\bбез(?:\s+\w+\s+и)?|не нужна?|не нужны)\s+$", before)
+                )
     if prefer:
         found["prefer"] = prefer
     return found
@@ -144,8 +165,15 @@ def demo_plan(message: str, context: Selection) -> Tool:
         return Clarify(reason="unrelated")
     if q.strip(" !.,") in {"привет", "здравствуйте", "добрый день", "помощь", "что ты умеешь"}:
         return Clarify(reason="welcome")
+    if context.picks and (numbered := NUMBERED.search(q)):
+        position = int(numbered[1])
+        if not 1 <= position <= 5:
+            return Clarify(reason="ambiguous")
+        return PropertyDetails(position=position)
     for pos, part in enumerate(("перв", "втор", "трет", "четверт", "пят"), 1):
-        if context.picks and re.search(r"\b" + part + r"(?:ом|ый|ое|ую|его|ем|ий|ей|ая|ого)\b", q):
+        if context.picks and re.search(
+            r"\b" + part + r"(?:ом|ый|ой|ое|ую|его|ем|ий|ей|ая|ого)\b", q
+        ):
             return PropertyDetails(position=pos)
     if KNOWLEDGE.search(q) and not (SEARCH.search(q) and "квартир" in q):
         return LookupKnowledge()
@@ -156,6 +184,8 @@ def demo_plan(message: str, context: Selection) -> Tool:
             and not SEARCH.search(q)
             and not GOAL.search(q)
             and not KNOWLEDGE.search(q)
+            and not RANGE.search(q)
+            and not ROOM_PATTERN.search(q)
             and "район" not in q
         )
     ):
@@ -183,6 +213,8 @@ def guarded_search(plan: SearchProperties, message: str, old: Selection) -> Sele
         return Clarify(reason="unsupported")
     try:
         literal = extract(q)
+        if "район" in q and "district" not in literal:
+            return Clarify(reason="unsupported")
         changes = plan.model_dump(exclude_none=True, exclude={"prefer"})
         current = old.criteria.model_dump(exclude_none=True)
         # No model-generated deletion or relaxation of an earlier hard condition.

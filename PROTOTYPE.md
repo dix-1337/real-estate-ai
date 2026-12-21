@@ -46,6 +46,8 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
 
 - `npm --prefix frontend test -- src/_pages/assistant/stream.test.ts` — 3 passed. `run typecheck` и сборка Next.js в Compose успешны. `run test:e2e -- assistant.e2e.ts --workers=1` — 3 passed после исправления ожидания навигации и области поиска alert в тестах. Chromium проверил карточки из API, RAG по району и правилам, неизвестные сведения, историю, удаление и восстановление оборванного потока одним GET без второго POST. Проверен интерфейс на 390 и 1440 px.
 
+- Интеграция чата. Исправлены общие единицы диапазонов, отрицания, выбор по номеру и переход от объекта к Первомайскому району. При изменении цены старая подборка скрывается, детали показывают актуальную цену. `pytest -q tests/test_consultant.py tests/integration/test_consultant_graph.py tests/integration/test_knowledge.py tests/integration/test_assistant.py --tb=short` — 27 passed. Расширенный `check_retrieval.py` — 17/17 с E5. `assistant.e2e.ts:24` прошёл, в чистом Compose проверен диалог из семи вопросов по README.
+
 Подготовлена ветка от актуальной main. Сохраняем Foundation и Identity.
 Открытые production-требования остаются в ROADMAP, включая расширенное управление
 сотрудниками, полное удаление данных, уведомления, расширенное администрирование,

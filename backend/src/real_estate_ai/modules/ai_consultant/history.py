@@ -14,7 +14,7 @@ from real_estate_ai.config import Settings
 from real_estate_ai.modules.ai_management import public as management
 from real_estate_ai.modules.identity.access import Access
 from real_estate_ai.modules.knowledge_base.public import published_sources
-from real_estate_ai.modules.properties.public import active_by_ids
+from real_estate_ai.modules.properties.public import active_snapshots
 from real_estate_ai.problems import ApplicationError
 
 from .contracts import Selection, Usage
@@ -113,22 +113,28 @@ async def summaries(auth: Access, page: int) -> list[Summary]:
 
 async def hydrate(db: AsyncSession, rows: list[RowMapping]) -> list[Turn]:
     status = await management.statuses(db, [r.id for r in rows])
-    listings = await active_by_ids(db, [uid for r in rows for uid in r.listing_ids])
+    listings = await active_snapshots(db, [uid for r in rows for uid in r.listing_ids])
     sources = await published_sources(db, [uid for r in rows for uid in r.source_ids])
     turns = []
     for row in rows:
         stage, mode = status[row.id]
         answer = None
         if stage == "completed":
-            cards = [listings[uid] for uid in row.listing_ids if uid in listings]
+            snapshots = [listings[uid] for uid in row.listing_ids if uid in listings]
+            cards = [item for item, _ in snapshots]
             citations = [sources[uid] for uid in row.source_ids if uid in sources]
             body = row.answer
             if len(citations) != len(row.source_ids):
                 body = "Источник больше не опубликован."
             if row.detail:
                 body = facts(cards[0]) if cards else "Объект больше недоступен."
-            elif row.listing_ids and len(cards) != len(row.listing_ids):
-                body = "Часть объявлений из этой подборки больше недоступна."
+            elif len(cards) != len(row.listing_ids) or any(
+                changed > row.created_at for _, changed in snapshots
+            ):
+                # Showing renumbered cards would change the meaning of "the second one".
+                # Showing edited offers could also contradict the original hard constraints.
+                body = "Объявления изменились. Повторите поиск, чтобы обновить подборку."
+                cards = []
             answer = Answer(text=body, listings=cards, sources=citations)
         turns.append(
             Turn(

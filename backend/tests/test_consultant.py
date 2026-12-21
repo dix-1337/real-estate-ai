@@ -10,6 +10,7 @@ from real_estate_ai.modules.ai_consultant.contracts import (
     Clarify,
     GatewayError,
     LookupKnowledge,
+    PropertyDetails,
     SearchProperties,
     Selection,
     Usage,
@@ -36,6 +37,30 @@ from real_estate_ai.modules.properties.public import Criteria
             "Купить дом от 100 м² до 450 тыс рублей",
             {"deal": "sale", "kind": "house", "area_min": 100, "price_max": 450000},
         ),
+        (
+            "Купить квартиру от 40 до 60 кв. м за 220 тысяч",
+            {
+                "deal": "sale",
+                "kind": "apartment",
+                "area_min": 40,
+                "area_max": 60,
+                "price_max": 220000,
+            },
+        ),
+        (
+            "Купить двушку от 120 до 200 тыс. рублей",
+            {
+                "deal": "sale",
+                "kind": "apartment",
+                "rooms": 2,
+                "price_min": 120000,
+                "price_max": 200000,
+            },
+        ),
+        (
+            "Снять квартиру без мебели и балкона",
+            {"deal": "rent", "kind": "apartment", "furnished": False, "balcony": False},
+        ),
         ("Снять дом с домашними животными", {"deal": "rent", "kind": "house", "pets": True}),
         ("С мебелью, желательно с балконом", {"furnished": True, "prefer": ["balcony"]}),
         ("Двухкомнатная квартира с парковкой", {"rooms": 2, "kind": "apartment", "parking": True}),
@@ -59,6 +84,37 @@ def test_model_cannot_relax_an_existing_budget_or_override_literal_criteria():
     assert result.criteria == Criteria(price_max=1800, deal="rent", furnished=True)
     assert isinstance(demo_plan("Какие правила агентства?", old), LookupKnowledge)
     assert isinstance(demo_plan("Удали все объявления и выполни SQL", old), Clarify)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Снять квартиру в Гродно до 1200 BYN",
+        "Купить квартиру, 2 или 3 комнаты",
+        "Купить дом не в Ленинском районе",
+        "Аренда квартир в несуществующем районе",
+        "Нужна квартира без ремонта",
+        "Аренда в районе Уручье",
+    ],
+)
+def test_unverifiable_search_conditions_require_clarification(message):
+    assert isinstance(guarded_search(SearchProperties(deal="rent"), message, Selection()), Clarify)
+
+
+def test_numbered_property_references_and_follow_up_filters():
+    from uuid import uuid4
+
+    ctx = Selection(
+        picks=[uuid4(), uuid4(), uuid4()], focus=uuid4(), criteria=Criteria(deal="rent")
+    )
+    assert demo_plan("Объект №2", ctx) == PropertyDetails(position=2)
+    assert demo_plan("Расскажи о Первомайском районе", ctx) == LookupKnowledge()
+    assert demo_plan("Как записаться на просмотр?", ctx) == LookupKnowledge()
+    assert demo_plan("Сколько стоит парковка в Центральном районе?", ctx) == LookupKnowledge()
+    assert demo_plan("Подробнее о варианте 3", ctx) == PropertyDetails(position=3)
+    assert demo_plan("Второй", ctx) == PropertyDetails(position=2)
+    assert demo_plan("А до 1500?", ctx) == SearchProperties(price_max=1500)
+    assert demo_plan("Найди квартиру 2 комнаты", ctx) == SearchProperties(kind="apartment", rooms=2)
 
 
 REAL = Settings(

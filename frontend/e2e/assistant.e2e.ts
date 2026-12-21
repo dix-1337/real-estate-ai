@@ -47,6 +47,9 @@ test("client continues a search after reload and deletes private history", async
   await ask(page, "Подробнее о первом");
   await expect(dialog(page)).toContainText(listing.title);
   await expect(cards.last().getByRole("link").first()).toHaveAttribute("href", url!);
+  await ask(page, "Расскажи о Первомайском районе");
+  await expect(dialog(page)).toContainText("парк Челюскинцев");
+  await expect(cards).toHaveCount(6);
   await ask(page, "Как записаться на просмотр?");
   await expect(dialog(page)).toContainText("Сама заявка не бронирует жильё");
   await dialog(page).getByText(/Источник · Как записаться/).click();

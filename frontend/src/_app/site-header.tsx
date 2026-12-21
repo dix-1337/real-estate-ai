@@ -19,23 +19,26 @@ export function SiteHeader({ role }: { role?: components["schemas"]["AccountProf
   if (role === "admin") nav.push(["/admin", "Управление"], ["/admin/requests", "Заявки"]);
   return (
     <header className="topbar">
-      <div className="shell flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
+      <div className="shell masthead">
         <Link href="/" className="wordmark" aria-label="Real Estate AI">
-          <span className="brand-icon"><Icon name="home" size={22} /></span>
-          <span>Real Estate <b>AI</b></span>
+          <svg width="32" height="34" viewBox="0 0 32 34" fill="currentColor" aria-hidden="true">
+            <path d="M0 16 14 9v18L0 34zm18-16 14 7v27l-14-7z" />
+          </svg>
+          Real Estate AI
         </Link>
         <nav className="primary-nav" aria-label="Основное меню">
           {nav.map(([href, name]) => <Link key={href} href={href} prefetch={false}
             aria-current={path === href ? "page" : undefined}>{name}</Link>)}
-          <Link className="ai-link" href="/assistant" prefetch={false}
+          <Link className="ai-link" href="/assistant" prefetch={false} aria-label="AI-консультант"
             aria-current={path === "/assistant" ? "page" : undefined}>
-            <Icon name="ai" size={17} /> AI-консультант
+            AI-<span>консультант</span><span className="short-name">подбор</span>
           </Link>
         </nav>
-        <div className="ml-auto flex items-center gap-4 text-sm">
-          {!role && path !== "/register" && <Link className="hidden sm:inline" href="/register">Регистрация</Link>}
-          <Link className="btn btn-dark" href={role ? profilePaths[role] : "/login"} prefetch={false}>
-            <Icon name="person" size={17} />{role ? "Профиль" : "Войти"}
+        <div className="account-nav">
+          {!role && path !== "/register" && <Link className="register-link" href="/register">Регистрация</Link>}
+          <Link className="btn btn-light" href={role ? profilePaths[role] : "/login"} prefetch={false}
+            aria-current={path === (role ? profilePaths[role] : "/login") ? "page" : undefined}>
+            <Icon name="person" size={18} />{role ? "Профиль" : "Войти"}
           </Link>
         </div>
       </div>

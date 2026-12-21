@@ -21,7 +21,7 @@ export function queryOf(params: Record<string, string | string[] | undefined>) {
 export function Filters({ compact = false, values = {} }: { compact?: boolean; values?: Search }) {
   const numberField = (key: string, title: string, placeholder: string, step = 1) =>
     <label key={key}>{title}
-      <input type="number" min={1} max={step === 1 ? 999999999 : 10000} step={step}
+      <input type="number" inputMode={step === 1 ? "numeric" : "decimal"} min={1} max={step === 1 ? 999999999 : 10000} step={step}
         name={key} placeholder={placeholder} defaultValue={values[key]} />
     </label>;
   return <form action="/catalog" className={compact ? "quick-search" : "filters panel"} method="get">
@@ -30,18 +30,21 @@ export function Filters({ compact = false, values = {} }: { compact?: boolean; v
         <option value="">Любая</option>
         {Object.entries(deals).map(([v, name]) => <option value={v} key={v}>{name}</option>)}
       </select>
+      {compact && <Icon name="chevron" size={17} />}
     </label>
     <label>Тип жилья
       <select name="kind" defaultValue={values.kind}>
         <option value="">Все типы</option>
         {Object.entries(types).map(([v, name]) => <option value={v} key={v}>{name}</option>)}
       </select>
+      {compact && <Icon name="chevron" size={17} />}
     </label>
     <label>Район
       <select name="district" defaultValue={values.district}>
         <option value="">Весь Минск</option>
         {districts.map(d => <option key={d}>{d}</option>)}
       </select>
+      {compact && <Icon name="chevron" size={17} />}
     </label>
     {!compact && <label>Комнаты
       <select name="rooms" defaultValue={values.rooms}>
@@ -50,7 +53,7 @@ export function Filters({ compact = false, values = {} }: { compact?: boolean; v
       </select>
     </label>}
     {!compact && numberField("price_min", "Цена от, BYN", "От")}
-    {numberField("price_max", "Цена до, BYN", "Без ограничений")}
+    {numberField("price_max", "Цена до, BYN", compact ? "Любая цена" : "Без ограничений")}
     {!compact && <>
       {numberField("area_min", "Площадь от, м²", "От", 0.1)}
       {numberField("area_max", "Площадь до, м²", "До", 0.1)}

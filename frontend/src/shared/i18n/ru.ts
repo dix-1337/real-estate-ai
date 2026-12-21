@@ -2,7 +2,9 @@ export const ru = {
   brand: "Real Estate AI",
   skipToContent: "Перейти к содержанию",
   home: {
-    title: "Найдите свой дом в Минске",
+    titleStart: "Найдите свой",
+    titleEnd: "дом",
+    city: "в Минске",
     description: "Продажа и долгосрочная аренда квартир, домов и комнат в Минске.",
     api: {
       ready: "Сервис доступен",

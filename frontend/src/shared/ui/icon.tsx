@@ -4,7 +4,13 @@ const paths = {
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
   arrow: "M4 12h16m-6-6 6 6-6 6",
   pin: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
-  ai: "M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6",
+  ai: "M5 18H3V5h18v13H11l-6 4zM7 10h10M7 13h6",
+  diagonal: "M5 19 19 5M6 5h13v13",
+  chevron: "m6 9 6 6 6-6",
+  back: "M20 12H4m6-6-6 6 6 6",
+  area: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M8 16l8-8m-5 0h5v5",
+  rooms: "M3 19V5m0 11h18v3m-18-7h18v4M7 12V8h10a4 4 0 0 1 4 4",
+  floor: "m3 7 9-4 9 4-9 4zM3 12l9 4 9-4m-18 5 9 4 9-4",
   person: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 8 0 0 1 16 0",
   send: "m3 3 19 9-19 9 4-9zM7 12h15",
   check: "m4 12 5 5L20 6",
@@ -16,6 +22,6 @@ export function Icon({ name, size = 20, filled = false }: {
   name: keyof typeof paths; size?: number; filled?: boolean;
 }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"
-    stroke="currentColor" fill={filled ? "currentColor" : "none"} strokeWidth={1.8}
+    stroke="currentColor" fill={filled ? "currentColor" : "none"} strokeWidth={1.7}
     strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }

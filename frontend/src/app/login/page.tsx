@@ -12,7 +12,7 @@ export default async function LoginPage({
   const { changed } = await searchParams;
   const checkPendingChange = await hasServerAccountCookie();
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto grid max-w-md gap-4 p-8">
       <h1 className="text-2xl font-semibold">Вход</h1>
       {changed === "password" && <p role="status">Пароль изменён. Войдите с новым паролем.</p>}
       {changed === "email" && <p role="status">Email подтверждён. Войдите с новым адресом.</p>}

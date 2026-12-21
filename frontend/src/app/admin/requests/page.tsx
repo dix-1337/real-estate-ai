@@ -8,7 +8,7 @@ export default async function Page({ searchParams }: { searchParams: ListParams 
   const admin = await requireAccount("admin");
   const query = await listQuery(searchParams);
   const data = await getPrivateJson("/api/v1/admin/requests", query).catch(() => null);
-  return <main className="shell public-main">
+  return <main id="main-content" tabIndex={-1} className="shell public-main">
     <h1 className="heading">Заявки на просмотр</h1>
     <StatusFilter labels={viewingLabels} current={query.get("status")} base="/admin/requests" />
     {data ? <>

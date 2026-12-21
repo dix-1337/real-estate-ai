@@ -4,7 +4,7 @@ import { getPrivateJson, requireAccount } from "@/shared/api/server";
 export default async function Page() {
   const account = await requireAccount("client");
   const items = await getPrivateJson("/api/v1/account/requests").catch(() => null);
-  return <main className="shell public-main">
+  return <main id="main-content" tabIndex={-1} className="shell public-main">
     <h1 className="heading mb-6">Мои заявки</h1>
     {items ? <Requests items={items} accountId={account.id} /> :
       <p role="alert">Не удалось загрузить заявки.</p>}

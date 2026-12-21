@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Icon } from "@/shared/ui/icon";
 import { FavoriteButton } from "./favorite";
-import { deals, measures, photo, price, type Listing } from "./info";
+import { deals, photo, price, types, type Listing } from "./info";
 import { PropertyPhoto } from "./photo";
 
 export function PropertyCard({ item, clientId }: { item: Listing; clientId?: string | null }) {
@@ -10,13 +10,18 @@ export function PropertyCard({ item, clientId }: { item: Listing; clientId?: str
     <Link href={"/properties/" + item.id} prefetch={false}>
       <div className="cover">
         <PropertyPhoto src={photo(item, item.photos[0])} alt={item.title} />
-        <span className="deal-label">{deals[item.deal]}</span>
       </div>
       <div className="listing-copy">
-        <p className="card-price">{price(item)}</p>
-        <h3>{measures(item)}</h3>
-        <p className="location"><Icon name="pin" size={16} />{item.address}</p>
-        <p className="district">{item.district} район</p>
+        <div className="listing-heading">
+          <h3>{types[item.kind]} <span>· {deals[item.deal]}</span></h3>
+          <p className="card-price">{price(item)}</p>
+        </div>
+        <p className="location">{item.address} · {item.district} район</p>
+        <ul className="listing-facts">
+          <li><Icon name="area" size={17} />{item.area.toLocaleString("ru-RU")} м²</li>
+          {item.kind !== "room" && <li><Icon name="rooms" size={17} />{item.rooms} комн.</li>}
+          {!!item.floor && <li><Icon name="floor" size={17} />{item.floor}{item.floors && "/" + item.floors} эт.</li>}
+        </ul>
       </div>
     </Link>
     <FavoriteButton id={item.id} clientId={clientId} />

@@ -1,0 +1,126 @@
+.public-main:has(> .hero) { width: 100%; padding: 0; }
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: #c5e1fc;
+}
+.hero > img { z-index: -1; object-fit: cover; object-position: 35% center; }
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: clamp(440px, 35.4vw, 680px);
+  padding-block: clamp(42px, 4.15vw, 90px) clamp(20px, 2vw, 40px);
+  gap: 48px;
+}
+.hero-copy { color: #080e19; }
+.hero-copy h1 {
+  font-size: clamp(2.875rem, 5.4vw, 5.75rem);
+  font-weight: 720;
+  line-height: 1;
+  letter-spacing: -.04em;
+}
+.hero-copy em {
+  color: #092ab9;
+  font: italic 600 1.14em/.87 "Brygada 1918", Georgia, serif;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}
+.hero-copy p { margin: 18px 0 24px; font-size: clamp(1.0625rem, 1.6vw, 1.65rem); letter-spacing: -.018em; text-wrap: balance; }
+.hero-link { width: fit-content; font-size: clamp(1rem, 1.42vw, 1.375rem); padding: 13px 24px; }
+.quick-search {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(186px, .85fr);
+  width: 100%;
+  gap: 0;
+  background: white;
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #17203e1f;
+}
+.quick-search label {
+  position: relative;
+  padding-inline: clamp(12px, 1.65vw, 28px);
+  font-size: .875rem;
+  color: var(--muted);
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  cursor: pointer;
+}
+.quick-search :is(input, select) {
+  display: block;
+  width: 100%;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--ink);
+  font-weight: 520;
+  min-height: 28px;
+  border-radius: 2px;
+}
+.quick-search select { appearance: none; padding-right: 22px; }
+.quick-search label svg { pointer-events: none; position: absolute; right: 8%; bottom: 6px; color: var(--ink); }
+.quick-search input::placeholder { color: var(--muted); font-weight: 440; }
+.quick-search .btn { margin-left: 12px; font-size: 1.0625rem; }
+.new-listings { margin-block: 32px 50px; }
+.demo-foot {
+  padding-block: 24px 32px;
+  font-size: .875rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1080px) {
+  .hero-content { min-height: 400px; }
+  .hero > img { object-position: 22% center; }
+  .quick-search { grid-template-columns: 1fr 1fr 1.2fr 1.2fr auto; }
+  .quick-search :is(input, select), .quick-search .btn { font-size: 1rem; }
+  .quick-search label { padding-inline: 10px; }
+  .quick-search .btn { padding-inline: 13px; }
+}
+@media (max-width: 920px) {
+  .hero-content { gap: 52px; padding-block: 36px 20px; }
+  .hero > img { object-position: 30% center; }
+  .quick-search { grid-template-columns: 1fr 1fr 1.16fr 1.16fr auto; padding: 10px; }
+  .quick-search label { font-size: .8125rem; padding-inline: 8px; }
+  .quick-search .btn { margin-left: 10px; font-size: .9375rem; }
+  .quick-search .btn svg { display: none; }
+}
+@media (max-width: 800px) {
+  .hero { background: white; }
+  .hero > img { height: 324px !important; object-position: 21% center; }
+  .hero-content { padding-block: 28px 0; gap: 0; }
+  .hero-copy { min-height: 276px; padding-bottom: 20px; }
+  .hero-copy p { margin-block: 14px 18px; max-width: 295px; }
+  .hero-link { padding: 11px 16px; }
+  .quick-search {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 0;
+    border: 1px solid var(--line);
+    box-shadow: none;
+    padding: 14px;
+  }
+  .quick-search label { padding-inline: 0 12px; }
+  .quick-search label:nth-child(even) { border-right: 0; padding-inline: 14px 0; }
+  .quick-search label:nth-child(even) svg { right: 0; }
+  .quick-search .btn { grid-column: 1/-1; margin: 0; font-size: 1rem; }
+  .quick-search .btn svg { display: block; }
+  .new-listings { margin-block: 24px 32px; }
+}
+@media (max-width: 540px) {
+  .hero > img { object-position: 20% center; }
+  .hero-copy h1 { font-size: clamp(2.125rem, 9.9vw, 2.875rem); }
+  .hero-copy p { line-height: 1.35; font-size: 1rem; max-width: 225px; }
+  .new-listings .section-head { flex-wrap: nowrap; gap: 6px; margin-bottom: 12px; }
+  .new-listings h2 { font-size: clamp(1.15rem, 5.8vw, 1.625rem); }
+  .new-listings .text-link { font-size: .8125rem; flex-shrink: 0; }
+  .new-listings .text-link svg { width: 16px; }
+  .demo-foot { display: grid; gap: 16px; }
+}
+@media (max-width: 365px) {
+  .quick-search { padding: 12px; }
+  .quick-search label:nth-child(even) { padding-left: 9px; }
+  .hero > img { object-position: 16% center; }
+  .new-listings .text-link svg { display: none; }
+}

@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { HomePage } from "@/_pages/home";
+import { SkipLink } from "@/shared/ui/skip-link";
 
 import PublicLayout from "./layout";
 
@@ -9,9 +10,12 @@ afterEach(cleanup);
 
 test("the public page exposes a main landmark and a link that skips to it", () => {
   render(
-    <PublicLayout>
-      <HomePage initiallyReady />
-    </PublicLayout>,
+    <>
+      <SkipLink />
+      <PublicLayout>
+        <HomePage initiallyReady />
+      </PublicLayout>
+    </>,
   );
 
   const main = screen.getByRole("main");

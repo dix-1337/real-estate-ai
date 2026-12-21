@@ -6,18 +6,19 @@ import { useState } from "react";
 import { Icon } from "@/shared/ui/icon";
 import { photo, type Listing } from "./info";
 
-export function PropertyPhoto({ src, alt }: { src: string; alt: string }) {
+export function PropertyPhoto({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   const [unavailable, setUnavailable] = useState(false);
   return unavailable
     ? <span className="photo-missing"><Icon name="home" size={32} /> Фото недоступно</span>
-    : <Image unoptimized fill src={src} alt={alt} onError={() => setUnavailable(true)} />;
+    : <Image unoptimized fill src={src} alt={alt} loading={eager ? "eager" : "lazy"}
+        onError={() => setUnavailable(true)} />;
 }
 
 export function Gallery({ item }: { item: Listing }) {
   const [selected, select] = useState(item.photos[0]);
-  return <div>
+  return <div className="gallery" role="group" aria-label="Фотографии объекта">
     <div className="gallery-main">
-      <PropertyPhoto key={selected} src={photo(item, selected)} alt={item.title} />
+      <PropertyPhoto key={selected} src={photo(item, selected)} alt={item.title} eager />
     </div>
     <div className="thumbs">
       {item.photos.map((id, i) => <button key={id} type="button" aria-pressed={selected === id}

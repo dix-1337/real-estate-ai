@@ -18,14 +18,16 @@ export default async function Catalog({ searchParams }: {
       "status" in failure.failure && failure.failure.status === 422 ? "invalid" as const : null),
   ]);
   return <>
-    <div className="section-head">
+    <div className="section-head catalog-heading">
       <h1 className="heading">Каталог жилья</h1>
-      <Link href="/assistant" className="text-link"><Icon name="ai" />Подбор с AI</Link>
+      <Link href="/assistant" className="text-link">Подбор с AI <Icon name="diagonal" size={18} /></Link>
     </div>
-    <Filters key={query.toString()} values={Object.fromEntries(query)} />
-    {data === "invalid" ? <p className="empty" role="alert">
-      Проверьте диапазоны цены и площади. Условия для животных относятся только к аренде.
-    </p> : !data ? <p className="empty">Каталог временно недоступен. Попробуйте позже.</p> : <>
+    <Filters key={query.toString()} values={Object.fromEntries(query)} invalid={data === "invalid"} />
+    {data === "invalid" ? <div className="empty" role="alert">
+      <h2>Проверьте параметры поиска</h2>
+      <p>Значения «от» не должны превышать «до». Фильтр «Можно с животными» действует только для аренды.</p>
+      <Link className="text-link" href="/catalog">Сбросить фильтры</Link>
+    </div> : !data ? <p role="alert" className="empty">Каталог временно недоступен. Попробуйте позже.</p> : <>
       <p className="result-count">Найдено объектов — <b>{data.total}</b> · Демо</p>
       {data.items.length ?
         <div className="listing-grid">

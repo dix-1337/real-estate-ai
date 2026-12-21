@@ -21,16 +21,32 @@ export default async function Details({ params }: { params: Promise<{ id: string
         return null;
       }),
   ]);
-  if (!item) return <p className="empty">Не удалось загрузить объявление. Попробуйте позже.</p>;
+  if (!item) return <div className="empty">
+    <p role="alert">Не удалось загрузить объявление. Попробуйте позже.</p>
+    <Link href="/catalog" className="text-link">Вернуться в каталог</Link>
+  </div>;
   const mayApply = !account || account.role === "client";
   return <>
-    <Link href="/catalog" className="text-link">← В каталог</Link>
-    <div className="detail-layout">
-      <article className="min-w-0">
-        <Gallery item={item} />
-        <h1 className="heading mt-6">{item.title}</h1>
-        <p className="location mt-2"><Icon name="pin" />Минск, {item.district} район, {item.address}</p>
-        <p className="my-5 leading-7 whitespace-pre-line">{item.description}</p>
+    <Link href="/catalog" className="text-link back-link"><Icon name="back" size={18} />В каталог</Link>
+    <article className="detail-layout">
+      <header className="detail-header">
+        <h1 className="heading">{item.title}</h1>
+        <p className="location"><Icon name="pin" size={18} />Минск, {item.district} район, {item.address}</p>
+      </header>
+      <div className="price-summary">
+        <div><p className="property-price">{price(item)}</p><span>{deals[item.deal]}</span></div>
+        <p>{measures(item)}</p>
+      </div>
+      <Gallery item={item} />
+      <div className="property-actions">
+        <FavoriteButton label id={item.id} clientId={mayApply ? account?.id : null} />
+        <Link className="btn btn-soft" href={"/assistant?property=" + item.id}>
+          <Icon name="ai" />Спросить об объекте
+        </Link>
+      </div>
+      <section className="description">
+        <h2>Об объекте</h2>
+        <p className="whitespace-pre-line">{item.description}</p>
         <dl className="facts">
           {(Object.keys(features) as Feature[]).map(key =>
             key === "pets" && item.deal !== "rent" ? null :
@@ -38,18 +54,11 @@ export default async function Details({ params }: { params: Promise<{ id: string
               <dd>{item[key] == null ? "Нет данных" : item[key] ? "Да" : "Нет"}</dd>
             </div>)}
         </dl>
-        <p className="muted mt-6 text-sm">Демонстрационное объявление. Адрес и фотографии условны.</p>
-      </article>
-      <aside className="panel stack">
-        <p className="eyebrow">{deals[item.deal]}</p>
-        <p className="heading">{price(item)}</p>
-        <p>{measures(item)}</p>
-        <FavoriteButton label id={item.id} clientId={mayApply ? account?.id : null} />
-        <Link className="btn btn-soft" href={"/assistant?property=" + item.id}>
-          <Icon name="ai" />Спросить об объекте
-        </Link>
-        {mayApply && <ViewingForm key={id} propertyId={item.id} account={account} />}
-      </aside>
-    </div>
+        <p className="muted text-sm">Демонстрационное объявление. Адрес и фотографии условны.</p>
+      </section>
+      {mayApply && <aside className="viewing">
+        <ViewingForm key={id} propertyId={item.id} account={account} />
+      </aside>}
+    </article>
   </>;
 }

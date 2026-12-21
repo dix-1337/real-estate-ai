@@ -7,6 +7,7 @@ const paths = {
   ai: "M5 18H3V5h18v13H11l-6 4zM7 10h10M7 13h6",
   diagonal: "M5 19 19 5M6 5h13v13",
   chevron: "m6 9 6 6 6-6",
+  sliders: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z",
   back: "M20 12H4m6-6-6 6 6 6",
   area: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M8 16l8-8m-5 0h5v5",
   rooms: "M3 19V5m0 11h18v3m-18-7h18v4M7 12V8h10a4 4 0 0 1 4 4",

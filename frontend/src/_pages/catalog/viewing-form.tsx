@@ -53,7 +53,7 @@ export function ViewingForm({ propertyId, account }: { propertyId: string; accou
     <p>Сотрудник свяжется с вами для согласования времени.</p>
     {account && <Link className="text-link" prefetch={false} href="/account/requests">Мои заявки</Link>}
   </div>;
-  return <form className="form-grid" method="post" onSubmit={handleSubmit(send)}>
+  return <form className="form-grid viewing-form" method="post" onSubmit={handleSubmit(send)}>
     <h2>Заявка на просмотр</h2>
     <p className="muted text-sm">Время согласуем с вами отдельно. Для демо укажите вымышленные контакты.</p>
     <label>Имя<input required maxLength={100} autoComplete="given-name" {...register("contact_name")} /></label>

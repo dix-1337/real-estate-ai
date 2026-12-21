@@ -102,3 +102,22 @@ test("interrupted stream is recovered with GET without a second POST", async ({ 
   await expect(dialog(page).getByRole("article")).toHaveCount(5);
   expect(calls).toBe(1);
 });
+
+test("phone shows one complete recommendation at a time and keeps the composer visible", async ({ page }) => {
+  await demoMode(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/assistant");
+  await ask(page, first);
+  const cards = dialog(page).getByRole("article");
+  await expect(cards).toHaveCount(5);
+  const previous = dialog(page).getByRole("button", { name: "Предыдущий вариант" });
+  const next = dialog(page).getByRole("button", { name: "Следующий вариант" });
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(cards.nth(1)).toBeInViewport({ ratio: 0.95 });
+  await expect(previous).toBeEnabled();
+  await previous.click();
+  await expect(cards.first()).toBeInViewport({ ratio: 0.95 });
+  await expect(input(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(844);
+});

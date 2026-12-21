@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import { bootstrap, IdentityRequestError } from "@/shared/api/identity-client";
 
 export const emailSchema = z.string().trim().min(1).max(1024);
 export const passwordSchema = z.string().min(1).max(512);
-const subscribe = () => () => {};
-
-export function useHydrated() {
-  return useSyncExternalStore(subscribe, () => true, () => false);
-}
+export { useHydrated } from "@/shared/ui/use-hydrated";
 
 export function useEmailToken() {
   const token = useRef("");

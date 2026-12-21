@@ -23,6 +23,10 @@ export function messageFor(error: unknown) {
       case "DEMO_MEDIA_MISSING": return "Фотографии ещё не загружены. Запустите импорт демоданных.";
       case "AI_UNAVAILABLE": return "Консультант временно недоступен. Вы можете открыть каталог.";
       case "AI_BUSY": return "Дождитесь окончания предыдущего ответа.";
+      case "AI_STREAM_INTERRUPTED": return "Поток прервался. Проверьте результат в диалоге.";
+      case "AI_REQUEST_FAILED": return "Не удалось получить ответ. Каталог остаётся доступным.";
+      case "KNOWLEDGE_UNAVAILABLE": return "База знаний недоступна. Поиск жилья остаётся доступным.";
+      case "AUTH_REQUIRED": return "Сессия истекла. Обновите страницу.";
       case "AI_QUOTA_EXCEEDED": return "Лимит сообщений исчерпан. Каталог остаётся доступным.";
     }
     if (error.status === 401 || error.status === 403) return "Сессия изменилась. Обновите страницу.";

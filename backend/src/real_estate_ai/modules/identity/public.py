@@ -3,15 +3,13 @@ from http import HTTPStatus
 from typing import Literal
 from uuid import UUID
 
+from real_estate_ai.problems import ApplicationError
+
 from .schemas import Role
 
 
-class IdentityError(Exception):
-    def __init__(self, status: HTTPStatus, code: str, *, retry_after: int | None = None):
-        super().__init__(code)
-        self.status = status
-        self.code = code
-        self.retry_after = retry_after
+class IdentityError(ApplicationError):
+    pass
 
 
 @dataclass(frozen=True, slots=True)

@@ -30,6 +30,7 @@ from real_estate_ai.modules.identity.verification_mail import (
     register_recovery_mail,
     register_verification_mail,
 )
+from real_estate_ai.modules.properties.router import router as properties_router
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -99,7 +100,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception:
             # Logs and responses only contain fields chosen by the application.
             response = problem_response(request, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
-        if request.url.path.startswith(("/api/v1/auth/", "/api/v1/account/")):
+        if request.url.path.startswith(
+            (
+                "/api/v1/auth/",
+                "/api/v1/account/",
+                "/api/v1/admin/",
+                "/api/v1/assistant",
+                "/api/v1/requests",
+            )
+        ):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "no-referrer"
@@ -158,6 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(identity_router)
     app.include_router(account_router)
+    app.include_router(properties_router)
     return app
 
 

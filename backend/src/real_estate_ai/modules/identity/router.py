@@ -8,7 +8,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from starlette.requests import ClientDisconnect
 
-from real_estate_ai.problems import Problem, problem_response
+from real_estate_ai.problems import ApplicationError, Problem, problem_response
 
 from .profile import Profile
 from .public import IdentityError
@@ -46,7 +46,7 @@ class IdentityRoute(APIRoute):
                 if request.method in MUTATIONS:
                     request = await checked_json(request)
                 return await handler(request)
-            except IdentityError as error:
+            except ApplicationError as error:
                 headers = (
                     {"Retry-After": str(error.retry_after)}
                     if error.retry_after is not None

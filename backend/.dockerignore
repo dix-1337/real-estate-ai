@@ -9,3 +9,6 @@
 !migrations/script.py.mako
 !src/
 !src/**/*.py
+!src/real_estate_ai/modules/identity/common-passwords.txt.gz
+!src/real_estate_ai/modules/identity/DJANGO-LICENSE
+!src/real_estate_ai/modules/properties/photos/*.webp

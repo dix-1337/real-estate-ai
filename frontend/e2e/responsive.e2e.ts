@@ -27,7 +27,7 @@ test("mobile search keeps applied details, recovers from invalid limits and expo
   await filters.getByLabel("Цена от, BYN").fill("2000");
   await filters.getByLabel("Цена до, BYN").fill("1500");
   await filters.getByRole("button", { name: "Найти жильё" }).click();
-  await expect(page.getByRole("alert")).toContainText("Проверьте параметры");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Проверьте параметры");
   await expect(filters.getByLabel("Цена от, BYN")).toHaveValue("2000");
   await filters.getByLabel("Цена от, BYN").fill("100");
   await filters.getByLabel("Сделка").selectOption("rent");

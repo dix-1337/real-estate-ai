@@ -32,7 +32,7 @@ export function HomePage({ initiallyReady, items, clientId }: {
         <Link href="/catalog" className="text-link">Весь каталог <Icon name="arrow" size={18} /></Link>
       </div>
       {items?.length ? <div className="listing-grid">
-        {items.map(item => <PropertyCard key={item.id} item={item} clientId={clientId} />)}
+        {items.map(item => <PropertyCard key={item.id} item={item} clientId={clientId} heading="h3" />)}
       </div> : <p className="empty">{items ? "Опубликованных объявлений пока нет." : "Каталог временно недоступен."}</p>}
     </section>
     <footer className="shell demo-foot">

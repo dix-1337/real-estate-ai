@@ -5,7 +5,9 @@ import { FavoriteButton } from "./favorite";
 import { deals, photo, price, types, type Listing } from "./info";
 import { PropertyPhoto } from "./photo";
 
-export function PropertyCard({ item, clientId }: { item: Listing; clientId?: string | null }) {
+export function PropertyCard({ item, clientId, heading: Heading = "h2" }: {
+  item: Listing; clientId?: string | null; heading?: "h2" | "h3";
+}) {
   return <article className="listing-card">
     <Link href={"/properties/" + item.id} prefetch={false}>
       <div className="cover">
@@ -13,7 +15,7 @@ export function PropertyCard({ item, clientId }: { item: Listing; clientId?: str
       </div>
       <div className="listing-copy">
         <div className="listing-heading">
-          <h3>{types[item.kind]} <span>· {deals[item.deal]}</span></h3>
+          <Heading className="listing-type">{types[item.kind]} <span>· {deals[item.deal]}</span></Heading>
           <p className="card-price">{price(item)}</p>
         </div>
         <p className="location">{item.address} · {item.district} район</p>

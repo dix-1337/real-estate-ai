@@ -26,8 +26,8 @@
 .heart[aria-pressed=true], .btn[aria-pressed=true] > svg { color: var(--primary); }
 .listing-copy { padding-top: 14px; }
 .listing-heading { display: flex; gap: 4px 12px; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
-.listing-heading h3, .card-price { font-size: 1.125rem; font-weight: 675; line-height: 1.35; letter-spacing: -.02em; }
-.listing-heading h3 span { font-weight: 460; font-size: .9375rem; }
+.listing-type, .card-price { font-size: 1.125rem; font-weight: 675; line-height: 1.35; letter-spacing: -.02em; }
+.listing-type span { font-weight: 460; font-size: .9375rem; }
 .card-price { font-variant-numeric: tabular-nums; }
 .listing-copy .location { font-size: .9375rem; margin-block: 5px 12px; }
 .listing-facts, .listing-facts li { display: flex; align-items: center; gap: 8px; }
@@ -40,11 +40,11 @@
 .photo-missing { height: 100%; display: grid; justify-items: center; align-content: center; gap: 8px; color: var(--muted); }
 @media (hover: hover) {
   .listing-card > a:first-child:hover .cover img { transform: scale(1.035); }
-  .listing-card > a:first-child:hover h3, .heart:hover { color: var(--primary); }
+  .listing-card > a:first-child:hover .listing-type, .heart:hover { color: var(--primary); }
 }
 @container (max-width: 385px) {
-  .listing-heading h3 { font-size: 1rem; }
-  .listing-heading h3 span, .listing-copy .location, .listing-facts { font-size: .875rem; }
+  .listing-type { font-size: 1rem; }
+  .listing-type span, .listing-copy .location, .listing-facts { font-size: .875rem; }
   .listing-facts li { gap: 5px; padding-inline: 10px; }
   .card-price { font-size: 1.0625rem; }
 }

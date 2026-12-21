@@ -18,18 +18,24 @@ export async function ProfilePage({ role }: { role: Role }) {
     if (error instanceof ApiError && "status" in error.failure && error.failure.status === 401) {
       redirect("/login");
     }
-    return <main id="main-content" tabIndex={-1} className="mx-auto max-w-xl p-8"><p>Профиль временно недоступен.</p></main>;
+    return <main id="main-content" tabIndex={-1} className="shell public-main">
+      <p className="empty" role="alert">Профиль временно недоступен.</p>
+    </main>;
   }
   if (profile.role !== role) redirect(profilePaths[profile.role]);
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto grid max-w-xl gap-4 p-8">
-      <h1 className="text-2xl font-semibold">Профиль</h1>
-      <p>Подтверждённый Email: <span>{profile.email}</span></p>
-      <ProfileEditor profile={profile} />
-      <ChangePasswordForm accountId={profile.id} />
-      <ChangeEmailForm accountId={profile.id} />
-      <LogoutButton accountId={profile.id} />
+    <main id="main-content" tabIndex={-1} className="shell public-main profile">
+      <header className="profile-header">
+        <h1 className="heading">Профиль</h1>
+        <p>Подтверждённый Email<span>{profile.email}</span></p>
+        <LogoutButton accountId={profile.id} />
+      </header>
+      <div className="profile-settings">
+        <ProfileEditor profile={profile} />
+        <ChangePasswordForm accountId={profile.id} />
+        <ChangeEmailForm accountId={profile.id} />
+      </div>
     </main>
   );
 }

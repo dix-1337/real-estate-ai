@@ -1,0 +1,96 @@
+.access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: calc(100dvh - 69px);
+}
+.access::after {
+  content: "";
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: calc(100dvh - 69px);
+  background: var(--surface) url("../_pages/home/minsk.webp") 79% center / cover no-repeat;
+}
+.access-content {
+  display: grid;
+  gap: 20px;
+  width: min(440px, 100% - var(--gutter) * 2);
+  margin: auto;
+  padding-block: 48px;
+}
+.access-content .heading { margin-bottom: 6px; }
+.access-links { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; font-size: .9375rem; }
+.access-links:has(a + a) { justify-content: space-between; }
+.access a:not(.btn) { color: var(--primary); }
+.resend { display: grid; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+.resend h2 { font-size: 1.25rem; letter-spacing: -.02em; }
+:is(.access, .profile) fieldset { min-width: 0; }
+:is(.access, .profile) label { font-size: .9375rem; font-weight: 525; min-width: 0; gap: 0; }
+.access label.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: .875rem;
+  font-weight: 420;
+  color: var(--muted);
+  cursor: pointer;
+}
+:is(.access, .profile) fieldset p.text-sm { color: var(--muted); margin-top: -6px; }
+:is(.access, .profile) [role="status"] {
+  font-size: .9375rem;
+  color: var(--success);
+  background: #edf8f3;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+}
+:is(.access, .profile) [role="alert"] {
+  background: #fff1f2;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+}
+.access input[aria-invalid=true] { border-color: var(--danger); }
+.pending-change { background: var(--surface); padding: 16px; border-radius: var(--radius); }
+.pending-change p { font-size: .9375rem; }
+.profile {
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: clamp(32px, 5vw, 88px);
+  padding-top: 52px;
+}
+.profile-header { display: grid; justify-items: start; gap: 24px; }
+.profile-header p { color: var(--muted); font-size: .875rem; }
+.profile-header span { display: block; color: var(--ink); font-size: 1rem; margin-top: 4px; font-weight: 540; }
+.profile-settings form + form { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 28px; }
+.profile-settings legend { font-size: 1.375rem; letter-spacing: -.025em; line-height: 1.25; margin-bottom: 16px; }
+.profile-settings fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.profile-settings fieldset > :not(label), .profile-settings label:nth-of-type(3) { grid-column: 1 / -1; }
+.profile-settings button { justify-self: start; min-width: 175px; }
+
+@media (min-width: 740px) and (max-width: 920px) {
+  .access, .access::after { min-height: calc(100dvh - 63px); }
+}
+@media (max-width: 800px) {
+  .access { display: block; min-height: auto; }
+  .access::after { display: none; }
+  .access-content { padding-block: 36px; }
+  .profile { grid-template-columns: minmax(0,1fr); gap: 26px; padding-block: 28px 40px; max-width: 640px; }
+  .profile-header {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 22px;
+    gap: 12px;
+  }
+  .profile-header p { grid-column: 1 / -1; }
+  .profile-header .btn { grid-row: 1; grid-column: 2; min-height: 40px; padding-block: 8px; }
+}
+@media (max-width: 560px) {
+  .profile-settings fieldset { grid-template-columns: minmax(0,1fr); gap: 13px; }
+  .profile-settings button { justify-self: stretch; }
+  .profile-settings legend { font-size: 1.25rem; }
+  .access-content { gap: 18px; padding-block: 28px; }
+  .access-links { font-size: .875rem; gap: 6px 12px; }
+  .access .text-link { min-height: 40px; }
+}

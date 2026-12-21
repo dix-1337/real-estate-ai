@@ -1,13 +1,16 @@
 import Link from "next/link";
 
+import { AccessPage } from "@/_pages/identity/access-page";
 import { ForgotPasswordForm } from "@/_pages/identity/recovery-forms";
+
+export const metadata = { title: "Восстановление пароля · Real Estate AI" };
 
 export default function ForgotPasswordPage() {
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto grid max-w-md gap-4 p-8">
-      <h1 className="text-2xl font-semibold">Восстановление пароля</h1>
+    <AccessPage title="Восстановление пароля">
+      <p className="muted">Укажите Email аккаунта, чтобы получить ссылку для смены пароля.</p>
       <ForgotPasswordForm />
-      <Link className="underline" href="/login">Вернуться ко входу</Link>
-    </main>
+      <Link className="text-link" href="/login">Вернуться ко входу</Link>
+    </AccessPage>
   );
 }

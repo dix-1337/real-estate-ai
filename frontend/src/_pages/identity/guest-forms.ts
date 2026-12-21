@@ -7,7 +7,6 @@ import { bootstrap, IdentityRequestError } from "@/shared/api/identity-client";
 
 export const emailSchema = z.string().trim().min(1).max(1024);
 export const passwordSchema = z.string().min(1).max(512);
-export { useHydrated } from "@/shared/ui/use-hydrated";
 
 export function useEmailToken() {
   const token = useRef("");

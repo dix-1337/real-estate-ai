@@ -5,9 +5,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { forgotPassword, resetPassword } from "@/shared/api/identity-client";
+import { useHydrated } from "@/shared/ui/use-hydrated";
 
 import {
-  emailSchema, guestCsrf, guestRequestError, passwordSchema, useEmailToken, useHydrated,
+  emailSchema, guestCsrf, guestRequestError, passwordSchema, useEmailToken,
 } from "./guest-forms";
 
 const invalidLink = "Ссылка недействительна. Запросите новое письмо.";
@@ -41,11 +42,11 @@ export function ForgotPasswordForm() {
         disabled={!hydrated || !form.formState.isReady || form.formState.isSubmitting}>
         <label className="grid gap-1">
           Email
-          <input className="rounded border p-2" autoComplete="username" inputMode="email"
+          <input autoComplete="username" inputMode="email"
             maxLength={1024} {...form.register("email")} />
         </label>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-        <button className="rounded border px-4 py-2">Запросить ссылку</button>
+        <button className="btn btn-primary">Запросить ссылку</button>
       </fieldset>
       <noscript>Для восстановления пароля нужен JavaScript.</noscript>
     </form>
@@ -78,7 +79,7 @@ export function ResetPasswordForm() {
     return (
       <div className="grid gap-4">
         <p role="status">Пароль изменён. Войдите с новым паролем.</p>
-        <Link className="underline" href="/login">Войти</Link>
+        <Link className="text-link" href="/login">Войти</Link>
       </div>
     );
   }
@@ -91,18 +92,18 @@ export function ResetPasswordForm() {
           disabled={!hydrated || !hasToken || !form.formState.isReady || form.formState.isSubmitting}>
           <label className="grid gap-1">
             Новый пароль
-            <input className="rounded border p-2" type="password" autoComplete="new-password"
+            <input type="password" autoComplete="new-password"
               maxLength={512} aria-describedby="new-password-help" {...form.register("password")} />
           </label>
           <p id="new-password-help" className="text-sm">
             От 15 до 128 символов. Выберите пароль, отличный от прежнего.
           </p>
           {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-          <button className="rounded border px-4 py-2">Изменить пароль</button>
+          <button className="btn btn-primary">Изменить пароль</button>
         </fieldset>
         <noscript>Для сброса пароля нужен JavaScript.</noscript>
       </form>
-      <Link className="underline" href="/forgot-password">Запросить новое письмо</Link>
+      <Link className="text-link" href="/forgot-password">Запросить новое письмо</Link>
     </>
   );
 }

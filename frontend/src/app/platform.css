@@ -75,7 +75,7 @@ body:has(.hero) .topbar { border-color: transparent; }
 .form-grid { display: grid; gap: 14px; }
 .form-grid label, .filters label { min-width: 0; font-size: .875rem; font-weight: 510; }
 .form-grid :is(input:not([type=checkbox]), select, textarea), .filters :is(input:not([type=checkbox]),select),
-main:not(.shell) :is(input:not([type=checkbox]),select,textarea) {
+:is(.profile, .access) :is(input:not([type=checkbox]), select, textarea) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -136,14 +136,6 @@ input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; }
 .editor::backdrop { background: #10152391; }
 .editor .section-head { margin: 0; }
 .pairs { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
-main:not(.shell) {
-  background: white; margin-block: 36px; width: 94%; border-radius: 20px; border: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-main:not(.shell) button { background: var(--primary); color: white; border-radius: 10px; border-color: transparent; padding: 10px 16px; }
-main:not(.shell) a { color: var(--primary); font-weight: 550; text-underline-offset: 3px; }
-
-
 .editor { background: white; border-radius: var(--photo-radius); }
 @media (max-width: 640px) {
   .pairs { grid-template-columns: minmax(0,1fr); }

@@ -41,7 +41,7 @@ export function LogoutButton({ accountId }: { accountId?: string }) {
 
   return (
     <>
-      <button type="button" className="rounded border px-4 py-2" onClick={submit} disabled={pending}>
+      <button type="button" className="btn btn-light" onClick={submit} disabled={pending}>
         {pending ? "Выход…" : "Выйти"}
       </button>
       {error && <p role="alert">{error}</p>}

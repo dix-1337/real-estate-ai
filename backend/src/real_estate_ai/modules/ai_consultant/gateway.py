@@ -60,6 +60,10 @@ class Gateway:
                 model=self.settings.llm_model,
                 http_async_client=self.client,
                 use_responses_api=False,
+                # Luna requires reasoning off for Chat Completions tool calls.
+                reasoning_effort=(
+                    "none" if self.settings.llm_model.rsplit("/", 1)[-1] == "gpt-6-luna" else None
+                ),
                 max_retries=0,
                 timeout=18,
                 stream_usage=True,

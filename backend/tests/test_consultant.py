@@ -162,7 +162,8 @@ def stream(name, arguments, finish="tool_calls"):
     return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=content)
 
 
-def test_native_tool_stream_and_grounding_through_mock_http():
+@pytest.mark.parametrize("model", ["test-model", "gpt-6-luna", "cx/gpt-6-luna"])
+def test_native_tool_stream_and_grounding_through_mock_http(model):
     seen = []
 
     def respond(request):
@@ -171,6 +172,13 @@ def test_native_tool_stream_and_grounding_through_mock_http():
         assert "visitor@example.com" not in request.content.decode()
         assert "test-transport-only" not in request.content.decode()
         body = json.loads(request.content)
+        assert body["model"] == model
+        assert body["parallel_tool_calls"] is False
+        assert body["stream_options"]["include_usage"] is True
+        if model == "test-model":
+            assert "reasoning_effort" not in body
+        else:
+            assert body["reasoning_effort"] == "none"
         seen.append(body)
         if body["tools"][0]["function"]["name"] == "CiteEvidence":
             return stream("CiteEvidence", '{"sentences":[2]}')
@@ -178,7 +186,7 @@ def test_native_tool_stream_and_grounding_through_mock_http():
 
     async def exercise():
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
-            gateway = Gateway(REAL, http)
+            gateway = Gateway(REAL.model_copy(update={"llm_model": model}), http)
             usage = Usage()
             plan = await gateway.plan("Как подать заявку? visitor@example.com", Selection(), usage)
             assert isinstance(plan, LookupKnowledge)

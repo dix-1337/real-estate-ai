@@ -9,8 +9,8 @@ All offers, illustrations and agency policies are for demonstration only.
 
 FastAPI, Next.js, PostgreSQL with PostGIS and pgvector, SeaweedFS, a Procrastinate
 worker and Mailpit run locally in Docker Compose. The default chat uses a rule-based
-Russian planner, LangGraph and real local retrieval. No LLM key or paid service
-is needed for the demo. External model integration still needs a live provider check.
+Russian planner, LangGraph and real local retrieval. The demo needs no LLM key
+or paid service. The optional real mode supports GPT-6 Luna through AnyModel.
 
 - [Prototype scope and verification](PROTOTYPE.md) tracks the local prototype separately.
 - [Product specification](PROJECT.md) describes requirements and business rules.
@@ -118,10 +118,27 @@ with `docker compose up -d --wait backend`.
   you authorize. Its model must support streamed required tool calls with
   parallel calls disabled and usage reporting. A question and constrained
   search context, and for RAG a published excerpt, can leave the machine.
-  The gateway makes at most two calls per question. It has been exercised
-  against a simulated HTTP provider. Test live behavior and billing separately.
-  There is no automatic paid retry or fallback to demo.
+  The gateway makes at most two calls per question. There is no automatic
+  paid retry or fallback to demo.
 - `REA_AI_MODE=off` disables new questions. Listings and requests still work.
+
+For [AnyModel](https://anymodel.org/ru/faq), set `REA_LLM_KEY` privately in
+the ignored root `.env` and use the following settings. Check the
+[provider's current rates](https://anymodel.org/ru/pricing) before enabling real mode.
+
+```dotenv
+REA_AI_MODE=real
+REA_LLM_BASE_URL=https://anymodel.org/v1
+REA_LLM_MODEL=cx/gpt-6-luna
+REA_AI_DAILY_TOKENS=65536
+```
+
+The local limit covers a rolling 24-hour window for the entire backend.
+Each question reserves 32,768 tokens. A successful response with usage
+releases the unused portion. Failed calls or missing usage retain the
+reservation. The provider applies its own billing and key limits separately.
+The chat shows **Внешняя модель** when configured. To switch back, set
+`REA_AI_MODE=demo` and recreate the backend.
 
 The graph uses read-only tools. Listing facts come from the catalog.
 For knowledge questions the real model selects sentences from a retrieved

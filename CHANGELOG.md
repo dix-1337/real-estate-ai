@@ -35,6 +35,7 @@
   embeddings, pgvector and Russian full-text retrieval with citations.
 - LangGraph chat with constrained tools, an optional Chat Completions gateway,
   a clearly labeled deterministic mode, SSE, private history and usage limits.
+- GPT-6 Luna support for streamed tool calls through AnyModel in real mode.
 
 ### Changed
 

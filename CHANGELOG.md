@@ -29,8 +29,16 @@
   security marker for completed resets.
 - Self-service profiles, password changes, and confirmed email changes with
   security notices and session revocation.
+- Local prototype with a Russian home page, filterable Minsk catalog, private
+  property images, client favorites, viewing requests and admin workflows.
+- Repeatable demo import of 200 offers and 30 knowledge entries, local CPU
+  embeddings, pgvector and Russian full-text retrieval with citations.
+- LangGraph chat with constrained tools, an optional Chat Completions gateway,
+  a clearly labeled deterministic mode, SSE, private history and usage limits.
 
 ### Changed
 
+- Added a scoped Prototype First workflow and separate progress checklist.
+  Production task acceptance and release gates remain separate.
 - Documented coordinated PostgreSQL and S3 backup and restore for the local
   Compose stack.

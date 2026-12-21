@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   deals, districts, features, price, statusLabels, types, type Feature, type Managed,
@@ -67,60 +67,68 @@ function Editor({ adminId, item, close, saved }: {
   }
 
   return <dialog ref={dialog} onCancel={close} className="editor" aria-labelledby="editor-title">
-    <form method="post" className="form-grid" onSubmit={save}>
+    <form method="post" className="editor-form" onSubmit={save}>
       <div className="section-head">
         <h2 id="editor-title">{item ? "Редактировать объект" : "Новый объект"}</h2>
-        <button type="button" aria-label="Закрыть" onClick={close}><Icon name="close" /></button>
+        <button type="button" className="close-editor" aria-label="Закрыть" onClick={close}><Icon name="close" /></button>
       </div>
-      <label>Название<input name="title" defaultValue={item?.title} required minLength={3} maxLength={140} /></label>
-      <div className="pairs">
-        <label>Сделка<select name="deal" value={deal} onChange={e => setDeal(e.target.value as Fields["deal"])}>
-          {Object.entries(deals).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
-        </select></label>
-        <label>Тип жилья<select name="kind" defaultValue={item?.kind}>
-          {Object.entries(types).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
-        </select></label>
-        <label>Район<select name="district" defaultValue={item?.district}>
-          {districts.map(d => <option key={d}>{d}</option>)}
-        </select></label>
-        <label>Адрес<input name="address" required minLength={3} maxLength={200} defaultValue={item?.address} /></label>
-        <label>Цена, BYN{deal === "rent" && "/мес."}
-          <input name="price" type="number" min={1} max={999999999} required defaultValue={item?.price} /></label>
-        <label>Комнаты<input name="rooms" type="number" min={1} max={30} required defaultValue={item?.rooms} /></label>
-        <label>Площадь, м²<input name="area" type="number" min={1} max={10000} step="0.1" required
-          defaultValue={item?.area} /></label>
+      <div className="editor-fields form-grid">
+        <label>Название<input name="title" defaultValue={item?.title} required minLength={3} maxLength={140} /></label>
         <div className="pairs">
-          <label>Этаж<input name="floor" type="number" min={1} max={100} defaultValue={item?.floor ?? ""} /></label>
-          <label>Этажей<input name="floors" type="number" min={1} max={100} defaultValue={item?.floors ?? ""} /></label>
+          <label>Сделка<select name="deal" value={deal} onChange={e => setDeal(e.target.value as Fields["deal"])}>
+            {Object.entries(deals).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+          </select></label>
+          <label>Тип жилья<select name="kind" defaultValue={item?.kind}>
+            {Object.entries(types).map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+          </select></label>
+          <label>Район<select name="district" defaultValue={item?.district}>
+            {districts.map(d => <option key={d}>{d}</option>)}
+          </select></label>
+          <label>Адрес<input name="address" required minLength={3} maxLength={200} defaultValue={item?.address} /></label>
+          <label>Цена, BYN{deal === "rent" && "/мес."}
+            <input name="price" type="number" min={1} max={999999999} required defaultValue={item?.price} /></label>
+          <label>Комнаты<input name="rooms" type="number" min={1} max={30} required defaultValue={item?.rooms} /></label>
+          <label>Площадь, м²<input name="area" type="number" min={1} max={10000} step="0.1" required
+            defaultValue={item?.area} /></label>
+          <div className="pairs">
+            <label>Этаж<input name="floor" type="number" min={1} max={100} defaultValue={item?.floor ?? ""} /></label>
+            <label>Этажей<input name="floors" type="number" min={1} max={100} defaultValue={item?.floors ?? ""} /></label>
+          </div>
+          {(Object.keys(features) as Feature[]).map(key =>
+            key === "pets" && deal === "sale" ? null :
+            <label key={key}>{features[key]}
+              <select name={key} defaultValue={item?.[key] == null ? "" : item[key] ? "yes" : "no"}>
+                <option value="">Неизвестно</option><option value="yes">Да</option><option value="no">Нет</option>
+              </select>
+            </label>)}
         </div>
-        {(Object.keys(features) as Feature[]).map(key =>
-          key === "pets" && deal === "sale" ? null :
-          <label key={key}>{features[key]}
-            <select name={key} defaultValue={item?.[key] == null ? "" : item[key] ? "yes" : "no"}>
-              <option value="">Неизвестно</option><option value="yes">Да</option><option value="no">Нет</option>
-            </select>
-          </label>)}
+        <label>Описание<textarea name="description" rows={3} required minLength={5} maxLength={3000}
+          defaultValue={item?.description} /></label>
+        <fieldset>
+          <legend className="text-sm font-semibold">Фото · № 1 появится на обложке</legend>
+          <div className="thumbs">
+            {Array.from({ length: 9 }, (_, i) => i + 1).map(n =>
+              <button type="button" key={n} aria-label={"Фото " + n} aria-pressed={photos.includes(n)}
+                onClick={() => setPhotos(photos.includes(n) ? photos.filter(id => id !== n) : [...photos, n])}>
+                <PropertyPhoto src={api + "/media/" + n} alt="" />
+                {photos.includes(n) && <span>{photos.indexOf(n) + 1}</span>}
+              </button>)}
+          </div>
+        </fieldset>
       </div>
-      <label>Описание<textarea name="description" rows={3} required minLength={5} maxLength={3000}
-        defaultValue={item?.description} /></label>
-      <fieldset>
-        <legend className="text-sm font-semibold">Фото · № 1 появится на обложке</legend>
-        <div className="thumbs">
-          {Array.from({ length: 9 }, (_, i) => i + 1).map(n =>
-            <button type="button" key={n} aria-label={"Фото " + n} aria-pressed={photos.includes(n)}
-              onClick={() => setPhotos(photos.includes(n) ? photos.filter(id => id !== n) : [...photos, n])}>
-              <PropertyPhoto src={api + "/media/" + n} alt="" />
-              {photos.includes(n) && <span>{photos.indexOf(n) + 1}</span>}
-            </button>)}
-        </div>
-      </fieldset>
-      {error && <p role="alert">{error}</p>}
-      <button className="btn btn-primary" disabled={busy}>{item ? "Сохранить" : "Создать черновик"}</button>
+      <div className="editor-footer">
+        {error && <p role="alert">{error}</p>}
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? "Сохраняем…" : item ? "Сохранить" : "Создать черновик"}
+        </button>
+      </div>
     </form>
   </dialog>;
 }
 
-export function PropertyManager({ items, adminId }: { items: Managed[]; adminId: string }) {
+export function PropertyManager({ items, adminId, children }: {
+  items: Managed[]; adminId: string; children: ReactNode;
+}) {
   const [selected, setSelected] = useState<Managed | null>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -148,28 +156,40 @@ export function PropertyManager({ items, adminId }: { items: Managed[]; adminId:
     }
   }
 
-  return <div className="stack">
-    <button className="btn btn-primary self-start" onClick={() => setSelected(null)}>
-      <Icon name="plus" />Добавить объект
-    </button>
+  return <>
+    <div className="section-head">
+      <h1 className="heading">Управление объектами</h1>
+      <button className="btn btn-primary" onClick={() => setSelected(null)}>
+        <Icon name="plus" />Добавить объект
+      </button>
+    </div>
+    {children}
     {selected !== undefined && <Editor item={selected} adminId={adminId}
       close={() => setSelected(undefined)} saved={saved} />}
-    {error && <p role="alert">{error}</p>}
-    {notice && <p role="status" className="notice">{notice}</p>}
+    {error && <p className="list-feedback" role="alert">{error}</p>}
+    {notice && <p role="status" className="notice list-feedback">{notice}</p>}
     {!items.length && <p className="empty">В этой категории объектов нет.</p>}
-    {items.map(item => <article key={item.id} className="panel request-row">
-      <div>
-        <span className="tag">{statusLabels[item.status]}</span>
-        <h2 className="mt-2">{item.title}</h2>
-        <p className="muted">{item.address} · {price(item)}</p>
-      </div>
-      <div className="inline-actions">
-        {["draft", "active", "inactive"].includes(item.status) &&
-          <button className="btn btn-light" onClick={() => setSelected(item)}>Изменить</button>}
-        {targets(item).map(status => <button key={status} disabled={busy}
-          className={status === "active" ? "btn btn-primary" : "btn btn-soft"}
-          onClick={() => transition(item, status)}>{actions[status]}</button>)}
-      </div>
-    </article>)}
-  </div>;
+    <div className="management-list">
+      {items.map(item => <article key={item.id} className="managed-row">
+        <div className="managed-photo">
+          <PropertyPhoto src={api + "/media/" + item.photos[0]} alt="" />
+        </div>
+        <div className="managed-info">
+          <h2>{item.title}</h2>
+          <p className="muted">{item.address}</p>
+        </div>
+        <div className="managed-terms">
+          <p>{price(item)}</p>
+          <span className="record-status" data-status={item.status}>{statusLabels[item.status]}</span>
+        </div>
+        <div className="inline-actions">
+          {["draft", "active", "inactive"].includes(item.status) &&
+            <button className="btn btn-light" onClick={() => setSelected(item)}>Изменить</button>}
+          {targets(item).map(status => <button key={status} disabled={busy}
+            className={status === "active" ? "btn btn-primary" : "btn change-status"}
+            onClick={() => transition(item, status)}>{actions[status]}</button>)}
+        </div>
+      </article>)}
+    </div>
+  </>;
 }

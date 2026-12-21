@@ -3,6 +3,7 @@
 @import "./home.css";
 @import "./properties.css";
 @import "./identity.css";
+@import "./management.css";
 
 @font-face {
   font-family: Onest;

@@ -27,16 +27,16 @@ export function Requests({ items, accountId, admin = false }: {
     }
   }
 
-  return <div className="stack">
-    {error && <p role="alert">{error}</p>}
+  return <div className="request-list">
+    {error && <p className="list-feedback" role="alert">{error}</p>}
     {!items.length && <div className="empty">
       <h2>Заявок пока нет</h2>
       {!admin && <Link className="text-link" href="/catalog">Найти жильё</Link>}
     </div>}
-    {items.map(item => <article key={item.id} className="panel request-row">
+    {items.map(item => <article key={item.id} className="request-row">
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="tag">{viewingLabels[item.status]}</span>
+          <span className="record-status" data-status={item.status}>{viewingLabels[item.status]}</span>
           <time className="muted text-sm" dateTime={item.created_at}>
             {new Date(item.created_at).toLocaleString("ru-RU", {
               dateStyle: "long", timeStyle: "short", timeZone: "Europe/Minsk",
@@ -58,7 +58,7 @@ export function Requests({ items, accountId, admin = false }: {
                 onClick={() => update(item, "in_progress")}>Взять в работу</button>
             : <button className="btn btn-primary" disabled={busy}
                 onClick={() => update(item, "completed")}>Завершить</button>)}
-          <button className="btn btn-light" disabled={busy}
+          <button className="btn btn-light cancel-request" disabled={busy}
             onClick={() => update(item, "cancelled")}>Отменить заявку</button>
         </div>}
     </article>)}

@@ -4,6 +4,8 @@ import { viewingLabels } from "@/entities/property/info";
 import { getPrivateJson, requireAccount } from "@/shared/api/server";
 import { Pager } from "@/shared/ui/pager";
 
+export const metadata = { title: "Заявки на просмотр · Real Estate AI" };
+
 export default async function Page({ searchParams }: { searchParams: ListParams }) {
   const admin = await requireAccount("admin");
   const query = await listQuery(searchParams);
@@ -14,6 +16,6 @@ export default async function Page({ searchParams }: { searchParams: ListParams 
     {data ? <>
       <Requests admin accountId={admin.id} items={data.items} />
       <Pager base="/admin/requests" query={query} page={Number(query.get("page") || 1)} total={data.total} />
-    </> : <p role="alert">Не удалось загрузить заявки.</p>}
+    </> : <p className="empty" role="alert">Не удалось загрузить заявки.</p>}
   </main>;
 }

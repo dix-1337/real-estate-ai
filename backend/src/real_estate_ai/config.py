@@ -28,6 +28,28 @@ class Settings(BaseModel):
     security_marker_dir: Path = Path("/app/security-ledger/markers")
     smtp_host: str = "127.0.0.1"
     smtp_port: int = Field(default=1025, ge=1, le=65535)
+    ai_mode: Literal["off", "demo", "real"] = "demo"
+    llm_base_url: str = ""
+    llm_model: str = ""
+    llm_key: SecretStr = SecretStr("")
+    ai_daily_tokens: int = Field(default=0, ge=0, le=1_000_000_000)
+
+    @property
+    def real_ai_configured(self) -> bool:
+        try:
+            url = urlsplit(self.llm_base_url)
+            return bool(
+                self.ai_mode == "real"
+                and self.llm_key.get_secret_value().strip()
+                and 0 < len(self.llm_model.strip()) <= 160
+                and url.scheme == "https"
+                and url.hostname
+                and url.port != 0
+                and not (url.username or url.password or url.query or url.fragment)
+                and self.ai_daily_tokens > 0
+            )
+        except ValueError:
+            return False
 
     @model_validator(mode="after")
     def validate_identity(self) -> Settings:
@@ -80,5 +102,10 @@ class Settings(BaseModel):
                 ),
                 "smtp_host": getenv("REA_SMTP_HOST", defaults.smtp_host),
                 "smtp_port": getenv("REA_SMTP_PORT") or defaults.smtp_port,
+                "ai_mode": getenv("REA_AI_MODE") or defaults.ai_mode,
+                "llm_base_url": getenv("REA_LLM_BASE_URL", ""),
+                "llm_model": getenv("REA_LLM_MODEL", ""),
+                "llm_key": getenv("REA_LLM_KEY", ""),
+                "ai_daily_tokens": getenv("REA_AI_DAILY_TOKENS") or defaults.ai_daily_tokens,
             }
         )

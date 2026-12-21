@@ -22,10 +22,10 @@ export function ApiStatus({ initiallyReady }: { initiallyReady: boolean }) {
 
   const text = ru.home.api;
   return (
-    <div className="mt-4 border-t border-border pt-4 text-sm">
+    <div className="flex flex-wrap gap-3">
       <p role="status">{text[status]}</p>
       <button
-        className="mt-2 font-medium underline underline-offset-4 disabled:opacity-60"
+        className="font-medium underline underline-offset-4 disabled:opacity-60"
         disabled={status === "loading"}
         onClick={refresh}
         type="button"

@@ -1,4 +1,4 @@
-"""Seed synthetic clients in the dedicated real_estate_e2e Compose database."""
+"""Seed synthetic accounts in the dedicated real_estate_e2e Compose database."""
 
 import asyncio
 from hashlib import sha256
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
+from real_estate_ai.modules.identity.cli import first_admin
 from real_estate_ai.modules.identity.markers import publish_marker
 from real_estate_ai.modules.identity.repositories import execute, one
 from real_estate_ai.modules.identity.security import HASHER, encode_token, token_digest
@@ -97,7 +98,7 @@ async def seed() -> None:
         new_password = HASHER.hash("synthetic meadow beyond the ridge")
         sessions = async_sessionmaker(engine)
         async with sessions.begin() as db:
-            for index in (1, 2):
+            for index in (1, 2, 6):
                 await execute(
                     db,
                     """
@@ -118,6 +119,7 @@ async def seed() -> None:
         for marker in markers:
             if marker is not None:
                 await asyncio.to_thread(publish_marker, settings.security_marker_dir, *marker, None)
+        await first_admin(sessions, settings.security_marker_dir, "admin-e2e@example.com", password)
     finally:
         await engine.dispose()
 

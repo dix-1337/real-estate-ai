@@ -1,29 +1,41 @@
+import Image from "next/image";
 import Link from "next/link";
 
+import { PropertyCard } from "@/entities/property/card";
+import type { Listing } from "@/entities/property/info";
 import { ru } from "@/shared/i18n/ru";
-import { Card } from "@/shared/ui/card";
-
+import { Icon } from "@/shared/ui/icon";
+import { Filters } from "../catalog/filters";
 import { ApiStatus } from "./api-status";
+import cover from "./minsk.webp";
 
-export function HomePage({ initiallyReady }: { initiallyReady: boolean }) {
-  const { title, description, statusTitle, statusDescription } = ru.home;
-
-  return (
-    <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] md:gap-10">
-      <div>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
-        <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">
-          {description}
-        </p>
-        <Link className="mt-4 inline-block underline" href="/login">Войти</Link>
+export function HomePage({ initiallyReady, items, clientId }: {
+  initiallyReady: boolean; items?: Listing[]; clientId?: string | null;
+}) {
+  return <>
+    <div className="hero">
+      <Image src={cover} unoptimized fill alt="" loading="eager" />
+      <div className="hero-copy">
+        <h1>{ru.home.title}</h1>
+        <p>Покупка и долгосрочная аренда жилья в девяти районах города</p>
+        <Link href="/assistant" className="hero-link">
+          <Icon name="ai" /> Подобрать с AI <Icon name="arrow" size={18} />
+        </Link>
       </div>
-      <section aria-labelledby="status-title">
-        <Card className="border-t-4 border-accent p-5 sm:p-6">
-          <h2 id="status-title" className="text-lg font-semibold">{statusTitle}</h2>
-          <p className="leading-relaxed text-muted-foreground">{statusDescription}</p>
-          <ApiStatus initiallyReady={initiallyReady} />
-        </Card>
-      </section>
+      <Filters compact />
     </div>
-  );
+    <section aria-labelledby="fresh" className="new-listings">
+      <div className="section-head">
+        <h2 id="fresh">Новые объявления</h2>
+        <Link href="/catalog" className="text-link">Весь каталог <Icon name="arrow" size={18} /></Link>
+      </div>
+      {items?.length ? <div className="listing-grid">
+        {items.map(item => <PropertyCard key={item.id} item={item} clientId={clientId} />)}
+      </div> : <p className="empty">{items ? "Опубликованных объявлений пока нет." : "Каталог временно недоступен."}</p>}
+    </section>
+    <div className="demo-foot">
+      <span>Демо · Объявления и фотографии вымышлены.</span>
+      <ApiStatus initiallyReady={initiallyReady} />
+    </div>
+  </>;
 }

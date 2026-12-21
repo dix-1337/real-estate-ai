@@ -1,13 +1,14 @@
 @import "tailwindcss";
+@import "./platform.css";
 
 @theme {
   --font-sans: system-ui, sans-serif;
-  --color-background: #f5f7f3;
-  --color-foreground: #16271e;
-  --color-muted-foreground: #46584d;
+  --color-background: #f7f8f6;
+  --color-foreground: #162c26;
+  --color-muted-foreground: #52635c;
   --color-card: #ffffff;
   --color-card-foreground: #16271e;
-  --color-accent: #1b6045;
+  --color-accent: #08684d;
 }
 
 @layer base {

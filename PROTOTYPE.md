@@ -11,7 +11,7 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
   фото в закрытом S3, фильтры PostgreSQL и детали только активных объектов.
 - [x] **Клиенты и администратор** (CLT-02, REQ-03/04/06, PRP-02/05).
   Собственное избранное, заявки на просмотр без дублей, управление объектами и заявками.
-- [ ] **Сайт** (PUB-01 и UI этих блоков). Главная, каталог, детали и кабинеты из общего API.
+- [x] **Сайт** (PUB-01 и UI этих блоков). Главная, каталог, детали и кабинеты из общего API.
 - [ ] **Знания** (KB-04/05/06, RAG-01/02). Embeddings, pgvector и русский FTS,
   извлечение из опубликованных материалов с указанием источников.
 - [ ] **Консультант** (AIC-02–07/12, AIM-02, PRP-10, LLM-03). Gateway, LangGraph,
@@ -33,6 +33,8 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
 - `uv run --directory backend --locked pytest -q tests/integration/test_catalog.py tests/integration/test_database.py::test_clean_database_migration_and_round_trip -x` — 2 passed на PostgreSQL 17.12. Проверены 0005 → 0006, downgrade, 188 активных из 200, фильтры, повторный импорт и доступ к фото. S3 в этом тесте in-memory, реальный S3 проверяется в Compose. Цены в целых BYN, аренда за месяц.
 
 - `uv run --directory backend --locked pytest -q tests/integration/test_viewings.py -x` — 1 passed с проверками ролей, CSRF, гонок, назначения в общую очередь Admin, отмены и скрытия архивных объектов. В изолированном Compose `rea-prototype-1221` миграции до 0007, seed 200, HTTP 200 для фото из S3, активных 188. Сгенерированы TS-типы по API.
+
+- `npm --prefix frontend run typecheck`, `run lint`, Vitest главной, сборка Next.js в Compose и `run test:e2e -- platform.e2e.ts --workers=1` — успешно (2 E2E). Chromium проверил выбор, избранное, просмотр с обработкой и отменой, создание и снятие объявления. При первом снимке не дождались загрузки фото, повторная проверка в браузере подтвердила 6 ответов 200 с S3 и отображение на 390 px.
 
 Подготовлена ветка от актуальной main. Сохраняем Foundation и Identity.
 Открытые production-требования остаются в ROADMAP, включая расширенное управление

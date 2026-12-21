@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.knowledge_base.seed import seed_knowledge
 from real_estate_ai.modules.properties.demo import seed_properties
 
 
@@ -26,6 +27,8 @@ async def main() -> None:
         with closing(S3Storage(settings)) as storage:
             added = await seed_properties(sessions, storage)
             print(f"Added {added} synthetic listings. Existing listings preserved.")
+        added = await seed_knowledge(sessions)
+        print(f"Added {added} published knowledge articles with local embeddings.")
     finally:
         await engine.dispose()
 

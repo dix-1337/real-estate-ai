@@ -8,10 +8,13 @@ dependencies = [
   "boto3==1.44.15",
   "email-validator==2.4.0",
   "fastapi==0.165.0",
+  "numpy==2.5.5",
+  "onnxruntime==1.32.0",
   "procrastinate==3.12.0",
   "psycopg[binary]==3.3.9",
   "pydantic==2.14.4",
   "sqlalchemy[asyncio]==2.1.9",
+  "tokenizers==1.0.0",
   "uvicorn==0.55.0",
 ]
 

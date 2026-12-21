@@ -146,6 +146,7 @@ services:
       REA_S3_SECRET_KEY: ${REA_S3_SECRET_KEY:-rea_dev_only}
     volumes:
       - security-ledger:/app/security-ledger
+      - model-weights:/app/model-weights
     depends_on:
       object-storage:
         condition: service_healthy
@@ -166,6 +167,7 @@ volumes:
   pgdata:
   objectdata:
   security-ledger:
+  model-weights:
 
 networks:
   storage:

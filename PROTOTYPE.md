@@ -16,7 +16,7 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
   извлечение из опубликованных материалов с указанием источников.
 - [x] **Граф консультанта** (AIC-02/05/06/12, PRP-10, LLM-03). Gateway, LangGraph,
   ограниченные read-only tools, подбор из каталога, ответы по материалам.
-- [ ] **API чата** (AIC-03/04/07, AIM-02). История, права, квоты и поток с явными ошибками.
+- [x] **API чата** (AIC-03/04/07, AIM-02). История, права, квоты и поток с явными ошибками.
 - [ ] **Чат** (AIC-04/07/12). Интерфейс, продолжение диалогов, карточки и источники.
   Различать деморежим и реальный API.
 - [ ] **Интеграция** (QLT-02/05, REL-01/03). По README запустить Compose с миграциями
@@ -41,6 +41,8 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
 - `pytest -q tests/integration/test_knowledge.py -x` — 1 passed с контрольными векторами. В Compose `python -m real_estate_ai.demo` добавил 30 материалов, сохранил объявления. `backend/tests/check_retrieval.py` — 12/12 на CPU Multilingual E5 small (ONNX, 384), pgvector и русском FTS. Контрольные примеры не заменяют полную оценку. Веса вне Git, версия и SHA-256 в `knowledge_base/weights.py`.
 
 - `pytest -q tests/test_consultant.py -x` — 13 passed, включая LangChain и фрагментированные tool calls через MockTransport. `pytest -q tests/integration/test_consultant_graph.py -x` — 1 passed с LangGraph и PostgreSQL, включая уточнение и повторную проверку цены и статуса. Внешний провайдер не вызывался. Для real требуются явная конфигурация, ключ и бюджет.
+
+- `pytest -q tests/integration/test_assistant.py -x --tb=short` — 2 passed. Проверены SSE, продолжение, повторы, отзыв сессии, чужой диалог, удаление, гостевая квота, сбой embeddings, конкуренция за резерв. Миграция 0009 в Compose и `npm --prefix tools/openapi run generate` с его API успешны. Оплачиваемых вызовов не было.
 
 Подготовлена ветка от актуальной main. Сохраняем Foundation и Identity.
 Открытые production-требования остаются в ROADMAP, включая расширенное управление

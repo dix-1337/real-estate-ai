@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import Literal
 from uuid import uuid4
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +18,8 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.ai_consultant.gateway import Gateway
+from real_estate_ai.modules.ai_consultant.router import router as assistant_router
 from real_estate_ai.modules.clients.favorites import router as favorites_router
 from real_estate_ai.modules.identity.profile import Profile
 from real_estate_ai.modules.identity.recovery import PasswordRecovery
@@ -80,8 +83,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 register_email_change_notice(app.state.queue, app.state.settings),
                 app.state.settings.security_marker_dir,
             )
-            app.state.ready = True
-            yield
+            async with httpx.AsyncClient(
+                follow_redirects=False, trust_env=False, timeout=18
+            ) as client:
+                app.state.gateway = Gateway(app.state.settings, client)
+                app.state.ready = True
+                yield
     finally:
         app.state.ready = False
         await engine.dispose()
@@ -174,6 +181,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(property_admin_router)
     app.include_router(favorites_router)
     app.include_router(viewings_router)
+    app.include_router(assistant_router)
     return app
 
 

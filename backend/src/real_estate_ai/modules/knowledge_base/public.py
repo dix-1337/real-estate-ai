@@ -13,6 +13,10 @@ from .embeddings import embed
 from .weights import MODEL_ID
 
 
+class RetrievalUnavailable(Exception):
+    pass
+
+
 class Source(BaseModel):
     id: UUID
     title: str
@@ -52,7 +56,10 @@ async def retrieve(sessions: async_sessionmaker[AsyncSession], question: str) ->
     question = question.strip()[:600]
     if not question or MISSING.search(question):
         return []
-    vector = await embed(question, query=True)
+    try:
+        vector = await embed(question, query=True)
+    except Exception:
+        raise RetrievalUnavailable from None
     async with sessions() as db:
         rows = (
             (

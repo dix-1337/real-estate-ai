@@ -114,7 +114,7 @@ with `docker compose up -d --wait backend`.
   21 demo agency topics. Expand **Источник** to inspect the evidence.
 - `REA_AI_MODE=real` requires an approved HTTPS Chat Completions base URL
   including its API prefix in `REA_LLM_BASE_URL`, `REA_LLM_MODEL`, `REA_LLM_KEY`
-  and `REA_AI_DAILY_TOKENS` of at least 32768. Use only a provider and budget
+  and a positive `REA_AI_DAILY_TOKENS`. Use only a provider and budget
   you authorize. Its model must support streamed required tool calls with
   parallel calls disabled and usage reporting. The question, active filters,
   selected public listing fields or a published passage can leave the machine.
@@ -130,7 +130,7 @@ the ignored root `.env` and use the following settings. Check the
 REA_AI_MODE=real
 REA_LLM_BASE_URL=https://anymodel.org/v1
 REA_LLM_MODEL=cx/gpt-6-luna
-REA_AI_DAILY_TOKENS=65536
+REA_AI_DAILY_TOKENS=200000
 ```
 
 The local limit covers a rolling 24-hour window for the entire backend.
@@ -152,8 +152,9 @@ result over POST + SSE. After a disconnect, **Обновить диалог**
 reads the saved state without resubmitting the question. Interrupting a stream
 may still incur provider charges. The rolling 24-hour limits are 8 questions
 per guest session, 40 per client and 20 per staff account. A real request
-reserves 32768 tokens against a shared 24-hour allowance. Failed or unmetered
-requests retain the reservation. Set spending limits at the provider as well.
+reserves one token against the shared allowance. Completed requests are charged
+at reported usage. Failed or unmetered requests count for at least 32768 tokens.
+In-flight requests can exceed the remaining allowance. Set spending limits at the provider as well.
 
 ### Hybrid development
 

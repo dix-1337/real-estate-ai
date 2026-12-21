@@ -11,8 +11,10 @@ from real_estate_ai.config import Settings
 from real_estate_ai.modules.identity.public import Actor
 from real_estate_ai.problems import ApplicationError
 
-# Conservative local allowance for two bounded prompts and their tool responses.
-RESERVATION = 32_768
+# Admit a new request while at least one token remains in the rolling budget.
+RESERVATION = 1
+# Keep the conservative charge only when final usage cannot be established.
+UNCERTAIN_CHARGE = 32_768
 BUDGET_LOCK = 32_181_013
 LIMITS = {None: 8, "client": 40, "agent": 20, "admin": 20}
 
@@ -30,9 +32,12 @@ async def reserve(
     params = {"subject": actor.id, "request": request_id}
     await db.execute(
         text("""
-        UPDATE ai_usage SET status='failed', finished_at=clock_timestamp()
+        UPDATE ai_usage SET status='failed', finished_at=clock_timestamp(),
+            charged_tokens=CASE WHEN mode='real' THEN greatest(charged_tokens, :fallback)
+                                ELSE charged_tokens END
         WHERE status='running' AND created_at < clock_timestamp() - interval '90 seconds'
-    """)
+    """),
+        {"fallback": UNCERTAIN_CHARGE},
     )
     prior = (
         (
@@ -109,7 +114,7 @@ async def finish(
         UPDATE ai_usage SET status=:status, finished_at=clock_timestamp(),
             calls=:calls, input_tokens=:input, output_tokens=:output,
             charged_tokens=CASE WHEN mode='demo' THEN 0
-                WHEN :uncertain THEN greatest(charged_tokens, :total)
+                WHEN :uncertain THEN greatest(:fallback, :total)
                 ELSE :total END
         WHERE id=:id AND status='running' RETURNING id
     """),
@@ -121,6 +126,7 @@ async def finish(
             "output": output_tokens,
             "total": input_tokens + output_tokens,
             "uncertain": missing or not success,
+            "fallback": UNCERTAIN_CHARGE,
         },
     )
     if updated is None and success:

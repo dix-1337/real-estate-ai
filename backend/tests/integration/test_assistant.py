@@ -17,7 +17,7 @@ from real_estate_ai.modules.ai_consultant.contracts import (
     PropertyDetails,
     SearchProperties,
 )
-from real_estate_ai.modules.ai_management.public import RESERVATION
+from real_estate_ai.modules.ai_management.public import UNCERTAIN_CHARGE
 from real_estate_ai.modules.knowledge_base import public as knowledge
 from real_estate_ai.modules.properties.demo import demo_id, seed_properties
 
@@ -175,7 +175,7 @@ async def competing(settings, session, monkeypatch):
                 "llm_key": SecretStr("test-transport-only"),
                 "llm_model": "test-model",
                 "llm_base_url": "https://provider.invalid/v1",
-                "ai_daily_tokens": RESERVATION,
+                "ai_daily_tokens": 1,
             }
         )
     )
@@ -212,7 +212,8 @@ async def competing(settings, session, monkeypatch):
         assert (await other.post(MESSAGES, json=ask())).status_code == 429
         async with app.state.db_sessions() as db:
             row = (await db.execute(text("SELECT * FROM ai_usage"))).one()
-            assert row.charged_tokens == RESERVATION and row.status == "failed" and row.calls == 1
+            assert row.charged_tokens == UNCERTAIN_CHARGE
+            assert row.status == "failed" and row.calls == 1
 
     app = create_app(settings)
     async with app.router.lifespan_context(app), session(app, "client") as client:
@@ -239,7 +240,7 @@ def test_real_generation_is_verified_before_stream_history_and_replay(
             "llm_key": SecretStr("test-transport-only"),
             "llm_model": "test-model",
             "llm_base_url": "https://provider.invalid/v1",
-            "ai_daily_tokens": 2 * RESERVATION,
+            "ai_daily_tokens": 200_000,
         }
     )
     asyncio.run(
@@ -351,7 +352,7 @@ async def generated(app, session, monkeypatch):
                     text("SELECT calls, charged_tokens FROM ai_usage ORDER BY created_at")
                 )
             ).all()
-            assert ledger == [(2, 60)] * 6 + [(1, 30), (2, RESERVATION)]
+            assert ledger == [(2, 60)] * 6 + [(1, 30), (2, UNCERTAIN_CHARGE)]
             await db.execute(
                 text("UPDATE knowledge_chunks SET published=false WHERE id=:id"), {"id": source}
             )

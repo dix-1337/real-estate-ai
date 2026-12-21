@@ -45,6 +45,10 @@ async def photo(request: Request, property_id: UUID, media_id: int) -> Response:
             """),
             {"id": property_id, "media": media_id},
         )
+    return await photo_response(request, key)
+
+
+async def photo_response(request: Request, key: str | None) -> Response:
     if key is None:
         raise ApplicationError(HTTPStatus.NOT_FOUND, "RESOURCE_NOT_FOUND")
     try:

@@ -9,7 +9,7 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
 
 - [x] **Каталог** (PRP-02/03/05/06/07, REL-02). Alembic, синтетические данные Минска,
   фото в закрытом S3, фильтры PostgreSQL и детали только активных объектов.
-- [ ] **Клиенты и администратор** (CLT-02, REQ-03/04/06, PRP-02/05).
+- [x] **Клиенты и администратор** (CLT-02, REQ-03/04/06, PRP-02/05).
   Собственное избранное, заявки на просмотр без дублей, управление объектами и заявками.
 - [ ] **Сайт** (PUB-01 и UI этих блоков). Главная, каталог, детали и кабинеты из общего API.
 - [ ] **Знания** (KB-04/05/06, RAG-01/02). Embeddings, pgvector и русский FTS,
@@ -31,6 +31,8 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
 ## Проверки блоков
 
 - `uv run --directory backend --locked pytest -q tests/integration/test_catalog.py tests/integration/test_database.py::test_clean_database_migration_and_round_trip -x` — 2 passed на PostgreSQL 17.12. Проверены 0005 → 0006, downgrade, 188 активных из 200, фильтры, повторный импорт и доступ к фото. S3 в этом тесте in-memory, реальный S3 проверяется в Compose. Цены в целых BYN, аренда за месяц.
+
+- `uv run --directory backend --locked pytest -q tests/integration/test_viewings.py -x` — 1 passed с проверками ролей, CSRF, гонок, назначения в общую очередь Admin, отмены и скрытия архивных объектов. В изолированном Compose `rea-prototype-1221` миграции до 0007, seed 200, HTTP 200 для фото из S3, активных 188. Сгенерированы TS-типы по API.
 
 Подготовлена ветка от актуальной main. Сохраняем Foundation и Identity.
 Открытые production-требования остаются в ROADMAP, включая расширенное управление

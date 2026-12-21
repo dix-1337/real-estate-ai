@@ -17,6 +17,7 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.clients.favorites import router as favorites_router
 from real_estate_ai.modules.identity.profile import Profile
 from real_estate_ai.modules.identity.recovery import PasswordRecovery
 from real_estate_ai.modules.identity.registration import Registration
@@ -30,7 +31,9 @@ from real_estate_ai.modules.identity.verification_mail import (
     register_recovery_mail,
     register_verification_mail,
 )
+from real_estate_ai.modules.properties.admin import router as property_admin_router
 from real_estate_ai.modules.properties.router import router as properties_router
+from real_estate_ai.modules.requests.viewings import router as viewings_router
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -168,6 +171,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(identity_router)
     app.include_router(account_router)
     app.include_router(properties_router)
+    app.include_router(property_admin_router)
+    app.include_router(favorites_router)
+    app.include_router(viewings_router)
     return app
 
 

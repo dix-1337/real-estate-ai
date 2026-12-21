@@ -6,6 +6,7 @@ from uuid import UUID
 from real_estate_ai.problems import ApplicationError
 
 from .schemas import Role
+from .security import canonical_email as canonical_email
 
 
 class IdentityError(ApplicationError):

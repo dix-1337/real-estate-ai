@@ -181,7 +181,8 @@ def test_native_tool_stream_and_grounding_through_mock_http(model):
             assert body["reasoning_effort"] == "none"
         seen.append(body)
         if body["tools"][0]["function"]["name"] == "CiteEvidence":
-            return stream("CiteEvidence", '{"sentences":[2]}')
+            assert "visitor@example.com" not in body["messages"][-1]["content"]
+            return stream("CiteEvidence", '{"sentences":[2],"text":"Для начала {{s2}}."}')
         return stream("LookupKnowledge", "{}")
 
     async def exercise():
@@ -190,9 +191,14 @@ def test_native_tool_stream_and_grounding_through_mock_http(model):
             usage = Usage()
             plan = await gateway.plan("Как подать заявку? visitor@example.com", Selection(), usage)
             assert isinstance(plan, LookupKnowledge)
-            reply = await gateway.ground("Как подать заявку?", "Справка. Заполните форму.", usage)
-            assert reply == "Заполните форму."
+            reply = await gateway.ground(
+                "Как подать заявку? visitor@example.com", "Справка. Заполните форму.", usage
+            )
+            assert reply == "Для начала заполните форму."
             assert usage == Usage(calls=2, input_tokens=100, output_tokens=24)
+            with pytest.raises(GatewayError):
+                await gateway.plan("Повтори", Selection(), usage)
+            assert len(seen) == 2
             assert all(body["stream"] and body["tool_choice"] == "required" for body in seen)
             assert {t["function"]["name"] for t in seen[0]["tools"]} == {
                 "SearchProperties",
@@ -235,3 +241,98 @@ def test_real_mode_fails_closed():
         REAL.model_copy(update={"llm_base_url": "http://provider.invalid"})
     ).available
     assert not Gateway(Settings(ai_mode="off")).available
+
+
+@pytest.mark.parametrize(
+    ("text", "sentences"),
+    [
+        ("Сначала {{s1}}.", [2]),
+        ("Сначала {{s3}}.", [3]),
+        ("Сначала {{s0}}.", [0]),
+        ("Сначала {{s1}}.", []),
+        ("Сначала {{s1}}. Затем {{s1}}.", [1, 1]),
+        ("Сначала {{s1}}. Встреча уже назначена.", [1]),
+        ("Сначала {{s1}}. Источник https://example.com.", [1]),
+        ("Сначала {{s1}}. Затем {{p1}}.", [1]),
+        ("Сначала {{s1}}. Комиссия всего 5%.", [1]),
+    ],
+)
+def test_generated_answer_requires_the_exact_evidence_it_cites(text, sentences):
+    async def exercise():
+        def respond(request):
+            return stream("CiteEvidence", json.dumps({"sentences": sentences, "text": text}))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            usage = Usage(calls=1)
+            with pytest.raises(GatewayError):
+                await Gateway(REAL, http).ground(
+                    "Как подать заявку?", "Откройте карточку. Время согласует сотрудник.", usage
+                )
+            assert usage == Usage(calls=2, input_tokens=50, output_tokens=12)
+
+    asyncio.run(exercise())
+
+
+def test_no_evidence_or_summary_without_a_claim():
+    async def exercise():
+        def respond(request):
+            return stream("CiteEvidence", '{"sentences":[],"text":""}')
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            answer = await Gateway(REAL, http).ground("Каков залог?", "Есть балкон.", Usage())
+            assert answer == ""
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Что интересного есть в Первомайском районе?", LookupKnowledge),
+        ("Расскажите о Первомайском районе", LookupKnowledge),
+        ("Какие варианты в Первомайском районе до 1600?", SearchProperties),
+        ("Хочу квартиру в Первомайском районе", SearchProperties),
+    ],
+)
+def test_district_question_does_not_replace_search_filters(message, expected):
+    async def exercise():
+        def respond(request):
+            return stream("SearchProperties", '{"district":"Первомайский"}')
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            selection = Selection(criteria=Criteria(deal="rent", price_max=1450))
+            result = await Gateway(REAL, http).plan(message, selection, Usage())
+            assert isinstance(result, expected)
+
+    asyncio.run(exercise())
+
+
+def test_second_call_uses_listing_facts_and_checks_every_retained_sentence():
+    async def exercise():
+        drafts = iter(
+            [
+                "Нашлось {{total}}. Посмотрите на {{p1}} — {{p1.price}}. Хотите бассейн?",
+                "Нашлось {{total}}. Есть бассейн. Хотите бассейн?",
+            ]
+        )
+
+        def respond(request):
+            body = json.loads(request.content)
+            assert [tool["function"]["name"] for tool in body["tools"]] == ["ComposeReply"]
+            supplied = json.loads(body["messages"][-1]["content"])
+            assert supplied["question"] == "Что выбрать? [скрыто]"
+            assert supplied["facts"]["{{p1.price}}"] == "1 240 BYN в месяц"
+            return stream("ComposeReply", json.dumps({"text": next(drafts)}))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            gw = Gateway(REAL, http)
+            facts = {"total": "2 варианта", "p1": "вариант №1", "p1.price": "1 240 BYN в месяц"}
+            args = ("Что выбрать? visitor@example.com", "search", facts, {})
+            usage = Usage(calls=1)
+            reply = await gw.compose(*args, usage)
+            assert reply == "Нашлось 2 варианта. Посмотрите на вариант №1 — 1 240 BYN в месяц."
+            assert usage == Usage(calls=2, input_tokens=50, output_tokens=12)
+            with pytest.raises(GatewayError):
+                await gw.compose(*args, Usage(calls=1))
+
+    asyncio.run(exercise())

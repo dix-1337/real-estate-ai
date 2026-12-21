@@ -42,8 +42,14 @@ class Clarify(StrictModel):
     reason: Literal["goal", "unsupported", "unrelated", "ambiguous", "welcome"]
 
 
-class CiteEvidence(StrictModel):
-    """Select supporting sentence numbers. Return an empty list for insufficient evidence."""
+class ComposeReply(StrictModel):
+    """Write a Russian reply using {{fact}} substitutions. Empty if not supported."""
+
+    text: str = Field(max_length=1000)
+
+
+class CiteEvidence(ComposeReply):
+    """Write the reply and identify the supporting sentences in order of use."""
 
     sentences: list[int] = Field(max_length=8)
 

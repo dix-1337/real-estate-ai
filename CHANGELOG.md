@@ -39,6 +39,8 @@
 
 ### Changed
 
+- Real-mode chat now composes and verifies contextual replies from catalog
+  results and published evidence within the existing two-call limit.
 - Added a scoped Prototype First workflow and separate progress checklist.
   Production task acceptance and release gates remain separate.
 - Documented coordinated PostgreSQL and S3 backup and restore for the local

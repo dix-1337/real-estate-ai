@@ -127,7 +127,11 @@ async def hydrate(db: AsyncSession, rows: list[RowMapping]) -> list[Turn]:
             if len(citations) != len(row.source_ids):
                 body = "Источник больше не опубликован."
             if row.detail:
-                body = facts(cards[0]) if cards else "Объект больше недоступен."
+                if not cards:
+                    body = "Объект больше недоступен."
+                elif snapshots[0][1] > row.created_at:
+                    # Preserve the verified wording until the underlying listing changes.
+                    body = facts(cards[0])
             elif len(cards) != len(row.listing_ids) or any(
                 changed > row.created_at for _, changed in snapshots
             ):

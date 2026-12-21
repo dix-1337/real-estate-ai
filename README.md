@@ -116,8 +116,8 @@ with `docker compose up -d --wait backend`.
   including its API prefix in `REA_LLM_BASE_URL`, `REA_LLM_MODEL`, `REA_LLM_KEY`
   and `REA_AI_DAILY_TOKENS` of at least 32768. Use only a provider and budget
   you authorize. Its model must support streamed required tool calls with
-  parallel calls disabled and usage reporting. A question and constrained
-  search context, and for RAG a published excerpt, can leave the machine.
+  parallel calls disabled and usage reporting. The question, active filters,
+  selected public listing fields or a published passage can leave the machine.
   The gateway makes at most two calls per question. There is no automatic
   paid retry or fallback to demo.
 - `REA_AI_MODE=off` disables new questions. Listings and requests still work.
@@ -140,10 +140,15 @@ reservation. The provider applies its own billing and key limits separately.
 The chat shows **Внешняя модель** when configured. To switch back, set
 `REA_AI_MODE=demo` and recreate the backend.
 
-The graph uses read-only tools. Listing facts come from the catalog.
-For knowledge questions the real model selects sentences from a retrieved
-article. The browser receives progress, then verified text fragments and
-a saved result over POST + SSE. After a disconnect, **Обновить диалог**
+In real mode, the first model call selects a read-only tool. After SQL search
+or retrieval, the model writes a short reply with references to listing
+fields or published sentences. The backend checks the references and wording,
+inserts the verified values, and supplies the cards and source links. If it
+cannot validate the draft, it shows verified catalog data or explains the gap.
+This keeps numeric values, amenities and source claims under server control.
+
+The browser receives progress, then verified text fragments and a saved
+result over POST + SSE. After a disconnect, **Обновить диалог**
 reads the saved state without resubmitting the question. Interrupting a stream
 may still incur provider charges. The rolling 24-hour limits are 8 questions
 per guest session, 40 per client and 20 per staff account. A real request

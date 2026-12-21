@@ -19,8 +19,10 @@ from real_estate_ai.modules.properties.public import (
     search,
 )
 
+from .composition import catalog_facts
 from .contracts import (
     Clarify,
+    GatewayError,
     LookupKnowledge,
     PropertyDetails,
     SearchProperties,
@@ -64,6 +66,8 @@ class State(TypedDict, total=False):
     selection: Selection
     tool: Tool
     answer: Answer
+    total: int
+    changes: list[str]
 
 
 @dataclass
@@ -114,7 +118,13 @@ async def plan(state: State, runtime: Runtime[Dependencies]) -> State:
             selection = checked
             if not selection.criteria.deal:
                 tool = Clarify(reason="goal")
-    return {"tool": tool, "selection": selection}
+    previous = state["selection"].criteria.model_dump(exclude_none=True)
+    changes = [
+        key
+        for key, value in selection.criteria.model_dump(exclude_none=True).items()
+        if previous and previous.get(key) != value
+    ]
+    return {"tool": tool, "selection": selection, "changes": changes}
 
 
 def route(state: State) -> str:
@@ -137,6 +147,7 @@ async def recommendations(state: State, runtime: Runtime[Dependencies]) -> State
     return {
         "selection": selection.model_copy(update={"picks": [p.id for p in page.items]}),
         "answer": Answer(text=text, listings=page.items),
+        "total": page.total,
     }
 
 
@@ -189,20 +200,62 @@ async def details(state: State, runtime: Runtime[Dependencies]) -> State:
 
 
 async def knowledge(state: State, runtime: Runtime[Dependencies]) -> State:
-    deps = runtime.context
-    message = state["message"]
-    sources = await retrieve(deps.sessions, message)
-    if sources:
-        text = await deps.gateway.ground(message, sources[0].body, deps.usage)
-        if text:
-            return {"answer": Answer(text=text, sources=sources)}
-    return {"answer": Answer(text=NO_INFO)}
+    sources = await retrieve(runtime.context.sessions, state["message"])
+    return {"answer": Answer(text=sources[0].body if sources else NO_INFO, sources=sources)}
 
 
 def clarify(state: State) -> State:
     tool = state["tool"]
     assert isinstance(tool, Clarify)
     return {"answer": Answer(text=RESPONSES[tool.reason])}
+
+
+async def generate(state: State, runtime: Runtime[Dependencies]) -> State:
+    """Only this node releases a final answer. Preserve server-owned cards and citations."""
+    deps = runtime.context
+    gateway = deps.gateway
+    answer, tool = state["answer"], state["tool"]
+    if gateway.settings.ai_mode == "demo":
+        return {"answer": answer}
+
+    message, selection = state["message"], state["selection"]
+    context = {
+        "criteria": selection.criteria.model_dump(exclude_none=True),
+        "prefer": selection.prefer,
+        "changed": state["changes"],
+    }
+    try:
+        if answer.sources:
+            text = await gateway.ground(
+                message, answer.sources[0].body, deps.usage, context=selection
+            )
+            if not text:
+                return {"answer": Answer(text=NO_INFO)}
+        elif answer.listings:
+            mode = "detail" if isinstance(tool, PropertyDetails) else "search"
+            values = catalog_facts(answer.listings, selection, state.get("total"))
+            text = await gateway.compose(message, mode, values, context, deps.usage)
+            if not text and mode == "detail":
+                text = "В объявлении нет подтверждённых сведений по этому вопросу."
+        elif isinstance(tool, SearchProperties) or (
+            isinstance(tool, Clarify) and tool.reason in ("goal", "ambiguous")
+        ):
+            context["reason"] = tool.reason if isinstance(tool, Clarify) else "no_matches"
+            text = await gateway.compose(message, "question", {}, context, deps.usage)
+            if text and isinstance(tool, SearchProperties):
+                text = f"По условиям «{filters_text(selection)}» активных объявлений нет. {text}"
+        else:
+            return {"answer": answer}
+    except GatewayError:
+        # A failed second call cannot trigger a retry or a new interpretation of the request.
+        if answer.sources:
+            return {
+                "answer": Answer(
+                    text="Не удалось проверить ответ по источнику. Попробуйте уточнить вопрос."
+                )
+            }
+        text = "Не удалось подготовить развёрнутый ответ. " + answer.text
+    return {"answer": answer.model_copy(update={"text": text or answer.text})}
 
 
 def build_graph():
@@ -216,7 +269,9 @@ def build_graph():
         (Clarify, clarify),
     ):
         graph.add_node(tool.__name__, node)
-        graph.add_edge(tool.__name__, END)
+        graph.add_edge(tool.__name__, "generate")
+    graph.add_node("generate", generate)
+    graph.add_edge("generate", END)
     graph.add_conditional_edges("plan", route)
     return graph.compile()
 
@@ -244,6 +299,10 @@ async def consult(
             if "plan" in part:
                 selection = part["plan"]["selection"]
                 yield STEPS[type(part["plan"]["tool"]).__name__]
+            elif "generate" in part:
+                yield selection, part["generate"]["answer"]
             else:
                 result = next(iter(part.values()))
-                yield result.get("selection", selection), result["answer"]
+                selection = result.get("selection", selection)
+                if deps.gateway.settings.ai_mode == "real":
+                    yield "Готовлю ответ"

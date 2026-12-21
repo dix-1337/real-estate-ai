@@ -76,6 +76,23 @@ def clean(message: str) -> str:
     return " ".join(message.lower().replace("ё", "е").replace("–", "-").split())
 
 
+def district_question(message: str) -> bool:
+    """A request for local information must not silently rewrite an existing search."""
+    q = clean(message)
+    return bool(
+        "район" in q
+        and re.search(
+            r"что интересного|чем (?:извест|интерес)|где погулять|расскаж\w* (?:о |про )", q
+        )
+        and not (
+            GOAL.search(q)
+            or RANGE.search(q)
+            or ROOM_PATTERN.search(q)
+            or re.search(r"квартир|объявлени|объект|вариант|жиль[еёя]|дом\b", q)
+        )
+    )
+
+
 def number(raw: str, unit: str | None) -> int | float:
     value = float(raw.replace(" ", "").replace(",", "."))
     if unit:

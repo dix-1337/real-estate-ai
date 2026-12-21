@@ -9,7 +9,14 @@ from test_catalog import PhotoStore
 
 from real_estate_ai.infrastructure.database import database_loop_factory
 from real_estate_ai.main import create_app
-from real_estate_ai.modules.ai_consultant.contracts import GatewayError
+from real_estate_ai.modules.ai_consultant.contracts import (
+    CiteEvidence,
+    ComposeReply,
+    GatewayError,
+    LookupKnowledge,
+    PropertyDetails,
+    SearchProperties,
+)
 from real_estate_ai.modules.ai_management.public import RESERVATION
 from real_estate_ai.modules.knowledge_base import public as knowledge
 from real_estate_ai.modules.properties.demo import demo_id, seed_properties
@@ -220,3 +227,141 @@ async def competing(settings, session, monkeypatch):
         body = ask()
         assert events(await client.post(MESSAGES, json=body), body)[-1]["code"] == "AUTH_REQUIRED"
         assert (await client.get(HISTORY)).status_code == 401
+
+
+def test_real_generation_is_verified_before_stream_history_and_replay(
+    database, migration_config, business_client, monkeypatch
+):
+    command.upgrade(migration_config, "head")
+    settings = database.model_copy(
+        update={
+            "ai_mode": "real",
+            "llm_key": SecretStr("test-transport-only"),
+            "llm_model": "test-model",
+            "llm_base_url": "https://provider.invalid/v1",
+            "ai_daily_tokens": 2 * RESERVATION,
+        }
+    )
+    asyncio.run(
+        generated(create_app(settings), business_client, monkeypatch),
+        loop_factory=database_loop_factory,
+    )
+
+
+async def generated(app, session, monkeypatch):
+    async with app.router.lifespan_context(app), session(app, "client") as client:
+        sessions = app.state.db_sessions
+        await seed_properties(sessions, PhotoStore())
+        replies = iter(
+            [
+                SearchProperties(deal="rent", kind="apartment"),
+                ComposeReply(text="Нашлось {{total}}. Посмотрите на {{p1}} — {{p1.price}}."),
+                SearchProperties(rooms=2),
+                ComposeReply(text="После уточнения осталось {{total}}. {{p1}} — {{p1.area}}."),
+                PropertyDetails(position=1),
+                ComposeReply(text="Здесь {{p1.rooms}}, {{p1.area}}. Стоимость — {{p1.price}}."),
+                PropertyDetails(),
+                ComposeReply(text="Здесь {{p1.price}}. Рядом секретный бассейн за 12 BYN."),
+                LookupKnowledge(),
+                CiteEvidence(text="Для начала {{s1}}, а затем {{s2}}.", sentences=[1, 2]),
+                LookupKnowledge(),
+                CiteEvidence(text="Для начала {{s9}}.", sentences=[9]),
+                LookupKnowledge(),
+                PropertyDetails(),
+                GatewayError(),
+            ]
+        )
+        calls = []
+
+        async def invoke(tools, system, payload, usage):
+            result = next(replies)
+            calls.append(payload)
+            usage.calls += 1
+            if isinstance(result, GatewayError):
+                usage.missing = True
+                raise result
+            assert type(result) in tools
+            usage.input_tokens += 20
+            usage.output_tokens += 10
+            return result
+
+        async def embed(question, *, query):
+            return [1.0] + [0.0] * 383
+
+        monkeypatch.setattr(app.state.gateway, "_invoke", invoke)
+        monkeypatch.setattr(knowledge, "embed", embed)
+        source = uuid4()
+        async with sessions.begin() as db:
+            await db.execute(
+                text("""
+                INSERT INTO knowledge_chunks
+                (id, topic, version, title, category, source, url, body, checked_on, model,
+                 embedding, published, processed)
+                VALUES (:id, 'view', 1, 'Заявка на просмотр', 'agency', 'Регламент',
+                    'https://example.com/view', 'Откройте карточку. Заполните форму.',
+                    current_date, :model, CAST(:vector AS vector), true, true)
+                """),
+                {"id": source, "model": knowledge.MODEL_ID, "vector": json.dumps([1] + [0] * 383)},
+            )
+
+        async def send(body):
+            response = await client.post(MESSAGES, json=body)
+            assert "секретный бассейн" not in response.text and "{{s9}}" not in response.text
+            chunks = events(response, body)
+            assert chunks[-1]["turn"]["mode"] == "real"
+            return chunks[0]["conversation_id"], chunks[-1]["turn"]["answer"]
+
+        uid, search = await send(ask("Снять квартиру до 1800 BYN. client@example.com"))
+        url = f"{HISTORY}/{uid}"
+        assert search["text"].startswith("Нашлось") and len(search["listings"]) == 5
+        assert calls[1]["context"]["criteria"]["price_max"] == 1800
+        assert calls[1]["question"].endswith("[скрыто]")
+        assert search["listings"][0]["id"] not in json.dumps(calls)
+        assert "description" not in json.dumps(calls)
+        _, narrow = await send(ask("Две комнаты, до 1450", conversation_id=uid))
+        assert set(calls[3]["context"]["changed"]) == {"price_max", "rooms"}
+        assert narrow["text"].startswith("После уточнения")
+        assert all(p["price"] <= 1450 and p["rooms"] == 2 for p in narrow["listings"])
+        body = ask("Подробнее о первом", conversation_id=uid)
+        _, detail = await send(body)
+        first = narrow["listings"][0]
+        assert detail["listings"] == [first]
+        assert detail["text"].startswith("Здесь 2 комнаты")
+        assert f"{first['price']:,} BYN".replace(",", " ") in detail["text"]
+        assert (await send(body))[1] == detail and len(calls) == 6
+        _, fallback = await send(ask("А что ещё?", conversation_id=uid))
+        assert fallback["listings"] == [first] and first["title"] in fallback["text"]
+        _, grounded = await send(ask("Как подать заявку на просмотр?", conversation_id=uid))
+        assert grounded["text"] == "Для начала откройте карточку, а затем заполните форму."
+        assert grounded["sources"][0]["url"] == "https://example.com/view"
+        assert str(source) not in json.dumps(calls)
+        _, rejected = await send(ask("Как подать заявку на просмотр?", conversation_id=uid))
+        assert not rejected["sources"] and "проверить" in rejected["text"]
+        _, unknown = await send(ask("А комиссия агентства?", conversation_id=uid))
+        assert "нет достаточных" in unknown["text"] and not unknown["sources"]
+        assert len(calls) == 13
+        _, offline = await send(ask("Сколько стоит этот вариант?", conversation_id=uid))
+        assert offline["listings"] == [first] and "Не удалось" in offline["text"]
+        turns = (await client.get(url)).json()["turns"]
+        assert turns[2]["answer"] == detail and turns[4]["answer"] == grounded
+        assert turns[3]["answer"] == fallback and turns[-1]["answer"] == offline
+        async with sessions.begin() as db:
+            ledger = (
+                await db.execute(
+                    text("SELECT calls, charged_tokens FROM ai_usage ORDER BY created_at")
+                )
+            ).all()
+            assert ledger == [(2, 60)] * 6 + [(1, 30), (2, RESERVATION)]
+            await db.execute(
+                text("UPDATE knowledge_chunks SET published=false WHERE id=:id"), {"id": source}
+            )
+            await db.execute(
+                text("UPDATE properties SET price=2222, updated_at=clock_timestamp() WHERE id=:id"),
+                {"id": first["id"]},
+            )
+        refreshed = (await client.get(url)).json()["turns"]
+        assert "2 222 BYN" in refreshed[2]["answer"]["text"]
+        assert not refreshed[1]["answer"]["listings"]
+        assert not refreshed[4]["answer"]["sources"]
+        assert "заполните форму" not in refreshed[4]["answer"]["text"]
+        assert len(calls) == 15

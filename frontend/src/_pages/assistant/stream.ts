@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { districts } from "@/entities/property/info";
+import { demoPhotos, districts } from "@/entities/property/info";
 import { csrfFor } from "@/shared/api/actions";
 import { IdentityRequestError } from "@/shared/api/identity-client";
 import type { components } from "@/shared/api/schema";
@@ -16,7 +16,7 @@ const listing = z.strictObject({
   district: z.enum(districts), price: positive, rooms: positive, area: z.number().positive(),
   floor: positive.nullish(), floors: positive.nullish(),
   furnished: optionalFeature, pets: optionalFeature, balcony: optionalFeature, parking: optionalFeature,
-  photos: z.array(positive.max(9)).min(1).max(9),
+  photos: z.array(positive.max(demoPhotos.last)).min(1).max(demoPhotos.perListing),
 });
 const source = z.strictObject({
   id, title: z.string(), source: z.string(), body: z.string(), checked_on: z.iso.date(),

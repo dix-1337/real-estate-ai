@@ -9,6 +9,7 @@ from real_estate_ai.infrastructure.database import database_loop_factory
 from real_estate_ai.main import create_app
 from real_estate_ai.modules.properties.demo import demo_id, listing, seed_properties
 from real_estate_ai.modules.properties.public import CatalogQuery, search
+from real_estate_ai.modules.properties.writes import replace_photos
 
 PATH = "/api/v1/properties"
 
@@ -40,7 +41,7 @@ async def exercise(settings):
         sessions = app.state.db_sessions
         storage = app.state.storage = PhotoStore()
         assert await seed_properties(sessions, storage) == 200
-        assert len(storage.items) == 9
+        assert len(storage.items) == len(set(storage.items.values())) == 73
         response = await client.get(PATH)
         assert response.status_code == 200, response.text
         page = response.json()
@@ -49,7 +50,8 @@ async def exercise(settings):
         assert first["id"] == str(demo_id(0))
         assert not {"storage_key", "status", "version"} & first.keys()
         assert (await client.get(f"{PATH}/{demo_id(0)}")).json() == first
-        image = await client.get(f"{PATH}/{demo_id(0)}/photos/1")
+        photo_url = f"{PATH}/{demo_id(0)}/photos/{first['photos'][0]}"
+        image = await client.get(photo_url)
         assert image.content[8:12] == b"WEBP" and "no-store" in image.headers["cache-control"]
         assert (await client.get(f"{PATH}/{demo_id(0)}/photos/4")).status_code == 404
         for index in range(188, 200):
@@ -84,6 +86,13 @@ async def exercise(settings):
         assert all(item["parking"] is False for item in result.json()["items"])
         assert (await client.get(PATH, params={"page": 40})).json()["total"] == 188
         async with sessions.begin() as db:
+            # Original v1 records, a manual revision and a custom gallery respectively.
+            await replace_photos(db, demo_id(1), [4, 6, 8])
+            await replace_photos(db, demo_id(2), [2, 8, 3])
+            await db.execute(
+                text("UPDATE properties SET version=2 WHERE id=:id"), {"id": demo_id(2)}
+            )
+            await replace_photos(db, demo_id(3), [7, 2, 1])
             page = await search(db, CatalogQuery(size=48), prefer=["balcony"])
             assert page.items[0].balcony
             counts = Counter(listing(i)[0].district for i in range(188))
@@ -93,4 +102,11 @@ async def exercise(settings):
             )
         assert await seed_properties(sessions, storage) == 0
         assert (await client.get(PATH)).json()["total"] == 187
-        assert (await client.get(f"{PATH}/{demo_id(0)}/photos/1")).status_code == 404
+        assert (await client.get(photo_url)).status_code == 404
+        for i, photos in (
+            (1, listing(1)[0].photos),
+            (2, [2, 8, 3]),
+            (3, [7, 2, 1]),
+            (4, listing(4)[0].photos),
+        ):
+            assert (await client.get(f"{PATH}/{demo_id(i)}")).json()["photos"] == photos

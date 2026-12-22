@@ -39,6 +39,8 @@
 
 ### Changed
 
+- The demo catalog now uses 64 generated Minsk housing illustrations with
+  repeatable, property-specific galleries and fewer neighboring duplicate covers.
 - Real-mode chat now composes and verifies contextual replies from catalog
   results and published evidence within the existing two-call limit.
 - Added a scoped Prototype First workflow and separate progress checklist.

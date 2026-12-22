@@ -44,6 +44,24 @@ test("handles a controlled failure without reporting completion", async () => {
   await expect(readAnswer(data, request, vi.fn())).rejects.toMatchObject({ code: "AI_UNAVAILABLE" });
 });
 
+test("accepts legacy and new photo IDs while retaining the per-listing limit", async () => {
+  function answerWithPhotos(photos: number[]) {
+    const listing = {
+      id: crypto.randomUUID(), title: "Квартира", description: "Демо", address: "ул. Тихая, 1",
+      kind: "apartment", deal: "rent", district: "Центральный", price: 1450, rooms: 2, area: 50, photos,
+    };
+    const answer = { ...turn.answer, listings: [listing] };
+    const data = fragmented([started, delta, { ...end, turn: { ...end.turn, answer } }]);
+    return readAnswer(data, request, vi.fn());
+  }
+  const photos = [73, 10, 1];
+  const result = await answerWithPhotos(photos);
+  expect(result.answer?.listings?.[0].photos).toEqual(photos);
+  for (const invalid of [[74], [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]) {
+    await expect(answerWithPhotos(invalid)).rejects.toMatchObject({ code: "AI_STREAM_INTERRUPTED" });
+  }
+});
+
 test("rejects truncation, mismatched streams, unknown events and untrusted links", async () => {
   const badSource = { id: crypto.randomUUID(), title: "Источник", checked_on: "2026-12-21",
     body: "Текст", source: "Справка", url: "javascript:alert(1)" };

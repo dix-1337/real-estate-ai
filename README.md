@@ -39,10 +39,13 @@ The first import needs internet access to download about 135 MB of
 [quantized multilingual E5 small](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78).
 The importer checks pinned hashes and caches the tokenizer and ONNX model
 in the `model-weights` volume. CPU inference needs no GPU. Re-run the import
-after an interrupted download. Existing listings and published states are preserved.
-On an empty database expect 200 synthetic listings, 188 active offers, nine
+after an interrupted download. To refresh an older demo, rebuild both the backend
+and frontend and rerun the same import. It replaces only the original photo sets
+on untouched seeded listings. Operator edits and publication states are preserved.
+On an empty database expect 200 synthetic listings, 188 active offers, 64 generated
 [shared illustrations](backend/src/real_estate_ai/modules/properties/photos/README.md)
-in private S3 and 30 knowledge entries. The import creates no user accounts.
+in use, nine legacy files retained in private S3 and 30 knowledge entries.
+The import creates no user accounts.
 
 Open [Real Estate AI](http://127.0.0.1:3000/) using the exact address shown.
 The browser origin must match the CSRF configuration. Use synthetic data only.

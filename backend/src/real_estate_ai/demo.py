@@ -26,7 +26,9 @@ async def main() -> None:
         sessions = async_sessionmaker(engine)
         with closing(S3Storage(settings)) as storage:
             added = await seed_properties(sessions, storage)
-            print(f"Added {added} synthetic listings. Existing listings preserved.")
+            print(
+                f"Added {added} synthetic listings. Synced demo photos. Operator edits preserved."
+            )
         added = await seed_knowledge(sessions)
         print(f"Added {added} published knowledge articles with local embeddings.")
     finally:

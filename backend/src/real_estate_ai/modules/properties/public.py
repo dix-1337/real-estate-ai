@@ -29,6 +29,7 @@ Price = Annotated[int, Field(ge=1, le=999_999_999)]
 Area = Annotated[float, Field(ge=1, le=10_000, multiple_of=0.1)]
 Rooms = Annotated[int, Field(ge=1, le=30)]
 Feature = Literal["furnished", "pets", "balcony", "parking"]
+DEMO_MEDIA = range(1, 74)  # 1–9 remain available for existing listings.
 
 
 class PropertyFields(BaseModel):
@@ -57,7 +58,9 @@ class PropertyFields(BaseModel):
             raise ValueError("Invalid floor")
         if self.deal == "sale" and self.pets is not None:
             raise ValueError("Pets apply to rental listings only")
-        if len(set(self.photos)) != len(self.photos) or not set(self.photos) <= set(range(1, 10)):
+        if len(set(self.photos)) != len(self.photos) or any(
+            p not in DEMO_MEDIA for p in self.photos
+        ):
             raise ValueError("Choose distinct photos from the demo library")
         if any("\0" in s for s in (self.title, self.address, self.description)):
             raise ValueError("Invalid text")

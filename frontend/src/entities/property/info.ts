@@ -10,6 +10,7 @@ export const districts: Listing["district"][] = [
 ];
 export const types = { apartment: "Квартира", house: "Дом", room: "Комната" };
 export const deals = { sale: "Продажа", rent: "Аренда" };
+export const demoPhotos = { first: 10, last: 73, perListing: 9 } as const;
 export const statusLabels = {
   draft: "Черновик", active: "Опубликован", inactive: "Снят с публикации",
   sold: "Продан", rented: "Сдан", archived: "В архиве",

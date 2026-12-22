@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import {
-  deals, districts, features, price, statusLabels, types, type Feature, type Managed,
+  deals, demoPhotos, districts, features, price, statusLabels, types, type Feature, type Managed,
 } from "@/entities/property/info";
 import { PropertyPhoto } from "@/entities/property/photo";
 import { change, messageFor } from "@/shared/api/actions";
@@ -18,6 +18,7 @@ const actions: Record<Status, string> = {
   sold: "Отметить проданным", rented: "Отметить сданным", archived: "В архив",
 };
 const api = "/api/v1/admin/properties";
+const library = Array.from({ length: demoPhotos.last - demoPhotos.first + 1 }, (_, i) => demoPhotos.first + i);
 
 function targets(item: Managed): Status[] {
   switch (item.status) {
@@ -34,7 +35,8 @@ function Editor({ adminId, item, close, saved }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [deal, setDeal] = useState<Fields["deal"]>(item?.deal ?? "rent");
-  const [photos, setPhotos] = useState(item?.photos ?? [1, 3, 2]);
+  const [photos, setPhotos] = useState(item?.photos ?? [22, 24, 62]);
+  const legacy = item?.photos.filter(id => id < demoPhotos.first) ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -105,10 +107,11 @@ function Editor({ adminId, item, close, saved }: {
         <label>Описание<textarea name="description" rows={3} required minLength={5} maxLength={3000}
           defaultValue={item?.description} /></label>
         <fieldset>
-          <legend className="text-sm font-semibold">Фото · № 1 появится на обложке</legend>
+          <legend className="text-sm font-semibold">До {demoPhotos.perListing} фото · № 1 появится на обложке</legend>
           <div className="thumbs">
-            {Array.from({ length: 9 }, (_, i) => i + 1).map(n =>
+            {[...legacy, ...library].map(n =>
               <button type="button" key={n} aria-label={"Фото " + n} aria-pressed={photos.includes(n)}
+                disabled={photos.length >= demoPhotos.perListing && !photos.includes(n)}
                 onClick={() => setPhotos(photos.includes(n) ? photos.filter(id => id !== n) : [...photos, n])}>
                 <PropertyPhoto src={api + "/media/" + n} alt="" />
                 {photos.includes(n) && <span>{photos.indexOf(n) + 1}</span>}

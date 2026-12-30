@@ -16,6 +16,20 @@ test("keyboard users can skip navigation and reach both home search paths", asyn
   await expect(page.getByLabel("Сделка")).toBeFocused();
 });
 
+test("unavailable gallery thumbnails fit their frames on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/properties/*/photos/*", route => route.fulfill({ status: 503 }));
+  await page.goto("/catalog");
+  await page.getByRole("article").first().getByRole("link").first().click();
+  const gallery = page.getByRole("group", { name: "Фотографии объекта" });
+  await expect(gallery.locator(".gallery-main")).toContainText("Фото недоступно");
+  const thumb = gallery.getByRole("button", { name: "Фото 1", exact: true });
+  await expect(thumb.locator(".photo-missing")).toBeVisible();
+  expect(await thumb.evaluate(el =>
+    el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+  await fits(page);
+});
+
 test("mobile search keeps applied details, recovers from invalid limits and exposes the price", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/catalog");

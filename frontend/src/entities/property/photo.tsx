@@ -9,9 +9,14 @@ import { photo, type Listing } from "./info";
 
 export function PropertyPhoto({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
   const [unavailable, setUnavailable] = useState(false);
-  return unavailable
-    ? <span className="photo-missing"><Icon name="home" size={32} /> Фото недоступно</span>
-    : <Image unoptimized fill src={src} alt={alt} loading={eager ? "eager" : "lazy"}
+  if (unavailable) {
+    return alt
+      ? <span className="photo-missing"><Icon name="home" size={32} /> Фото недоступно</span>
+      : <span className="photo-missing" role="img" aria-label="Фото недоступно" title="Фото недоступно">
+        <Icon name="home" size={24} />
+      </span>;
+  }
+  return <Image unoptimized fill src={src} alt={alt} loading={eager ? "eager" : "lazy"}
         onError={() => setUnavailable(true)} />;
 }
 

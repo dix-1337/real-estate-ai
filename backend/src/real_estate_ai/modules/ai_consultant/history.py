@@ -120,7 +120,7 @@ async def hydrate(db: AsyncSession, rows: list[RowMapping]) -> list[Turn]:
     sources = await published_sources(db, [uid for r in rows for uid in r.source_ids])
     turns = []
     for row in rows:
-        stage, mode = status[row.id]
+        stage, mode, requested_at = status[row.id]
         answer = None
         if stage == "completed":
             snapshots = [listings[uid] for uid in row.listing_ids if uid in listings]
@@ -132,11 +132,11 @@ async def hydrate(db: AsyncSession, rows: list[RowMapping]) -> list[Turn]:
             if row.detail:
                 if not cards:
                     body = "Объект больше недоступен."
-                elif snapshots[0][1] > row.created_at:
+                elif snapshots[0][1] > requested_at:
                     # Preserve the verified wording until the underlying listing changes.
                     body = facts(cards[0])
             elif len(cards) != len(row.listing_ids) or any(
-                changed > row.created_at for _, changed in snapshots
+                changed > requested_at for _, changed in snapshots
             ):
                 # Showing renumbered cards would change the meaning of "the second one".
                 # Showing edited offers could also contradict the original hard constraints.
@@ -260,11 +260,15 @@ async def begin(auth: Access, settings: Settings, body: Ask) -> Work:
             uid = body.conversation_id
             chat = await owned(db, auth, uid)
             selection = Selection.model_validate(chat.selection)
+        # The conversation is locked. Preserve cursor order even after a clock correction.
+        # Snapshot freshness still uses the original reservation time.
         await db.execute(
             text("""
             INSERT INTO ai_turns
-                (id, conversation_id, request_id, new_conversation, question, focus_id)
-            VALUES (:id, :uid, :key, :new, :message, :focus)
+                (id, conversation_id, request_id, new_conversation, question, focus_id, created_at)
+            SELECT :id, :uid, :key, :new, :message, :focus,
+                   greatest(now(), max(created_at) + interval '1 microsecond')
+            FROM ai_turns WHERE conversation_id=:uid
         """),
             {
                 "id": reservation.id,

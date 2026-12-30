@@ -95,8 +95,13 @@ async def exercise(app, session, monkeypatch):
         assert conflict.status_code == 409 and conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"
         async with sessions() as db:
             assert await db.scalar(text("SELECT count(*) FROM ai_usage")) == 1
+        # Simulate the database clock moving backward between consecutive requests.
+        async with sessions.begin() as db:
+            await db.execute(text("UPDATE ai_turns SET created_at=now()+interval '1 minute'"))
         detail = ask("Подробнее о первом", conversation_id=uid)
         response = events(await client.post(MESSAGES, json=detail), detail)
+        restored = (await client.get(url)).json()["turns"]
+        assert [t["request_id"] for t in restored] == [body["request_id"], detail["request_id"]]
         first = answer["listings"][0]
         assert response[-1]["turn"]["answer"]["listings"] == [first]
         async with sessions.begin() as db:

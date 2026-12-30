@@ -45,6 +45,9 @@ RESPONSES = {
     "Напишите уточнённый запрос.",
     "unrelated": "Я консультирую по жилью в Минске и правилам агентства. "
     "Могу подобрать объекты или рассказать, как записаться на просмотр.",
+    "private": "У меня нет доступа к чужим заявкам, контактам и переписке.",
+    "comparison": "Сравнение объектов в чате пока недоступно. "
+    "Могу показать характеристики одного варианта по его номеру.",
 }
 FEATURES = {
     "balcony": "балкон",
@@ -92,10 +95,9 @@ def filters_text(selection: Selection) -> str:
         (criteria.price_min, criteria.price_max, "BYN"),
         (criteria.area_min, criteria.area_max, "м²"),
     ]:
-        if low:
-            parts.append(f"от {low:g} {unit}")
-        if high:
-            parts.append(f"до {high:g} {unit}")
+        for bound, value in (("от", low), ("до", high)):
+            if value is not None:
+                parts.append(f"{bound} {str(value).removesuffix('.0')} {unit}")
     for key, label in FEATURES.items():
         value = getattr(criteria, key)
         if value is not None:

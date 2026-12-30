@@ -22,7 +22,7 @@ from .contracts import (
     Tool,
     Usage,
 )
-from .language import demo_plan, district_question
+from .language import demo_plan, district_question, listing_reference, restricted_intent
 
 SYSTEM = """Ты консультант по жилой недвижимости в Минске. Ровно один вызов инструмента.
 SearchProperties — только явно заданные пользователем обязательные параметры и их изменения.
@@ -65,7 +65,7 @@ TASKS = {
 }
 
 SENSITIVE = re.compile(
-    r"[\w.+-]+@[\w.-]+|\+?\d(?:[ ()-]*\d){8,}|(?:sk-|bearer\s+)\S+"
+    r"[\w.+-]+@[\w.-]+|\+?\d(?:[\s()-]*\d){8,}|(?:sk-|bearer\s+)\S+"
     r"|(?:пароль|токен|api[_ -]?key)\s*[:=]?\s*\S+",
     re.I,
 )
@@ -155,6 +155,8 @@ class Gateway:
     async def plan(self, message: str, context: Selection, usage: Usage) -> Tool:
         if self.settings.ai_mode == "demo":
             return demo_plan(message, context)
+        if blocked := restricted_intent(message):
+            return blocked
         tool = await self._invoke(
             TOOLS,
             SYSTEM,
@@ -169,6 +171,8 @@ class Gateway:
         )
         if isinstance(tool, SearchProperties) and district_question(message):
             return LookupKnowledge()
+        if reference := listing_reference(message, context):
+            return reference
         return tool
 
     async def compose(

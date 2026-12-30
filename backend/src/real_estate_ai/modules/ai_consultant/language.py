@@ -1,7 +1,9 @@
 """Conservative Russian demo planner and independent checks for explicit constraints."""
 
 import re
+from decimal import Decimal
 from typing import get_args
+from unicodedata import category
 
 from pydantic import ValidationError
 
@@ -16,6 +18,9 @@ FEATURES = {
     "parking": r"парков\w*|паркинг\w*",
     "pets": r"животн\w*|собак\w*|кошк\w*|кот(?:ом|а|у|ы|ов)?\b|питомц\w*",
 }
+FEATURE = re.compile(r"\b(?:" + "|".join(f"(?P<{k}>{v})" for k, v in FEATURES.items()) + ")")
+PREFERENCE = re.compile(r"\b(?:желательно|в идеале|предпочитаю|лучше)(?: с)?$")
+NEGATIVE = re.compile(r"\b(?:без|не нужен|не нужна|не нужны)$")
 ROOMS = {
     "одно": 1,
     "одну": 1,
@@ -36,20 +41,31 @@ ROOMS = {
     "пять": 5,
 }
 ROOM_PATTERN = re.compile(r"\b(\d{1,2}|" + "|".join(ROOMS) + r")(?:-?х)?[ -]*(?:комн\w*|к\b)")
-AMOUNT = r"(\d{1,9}(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)\s*(тыс\w*|млн|миллион\w*|[кk]\b)?"
+AMOUNT = r"(\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)\s*(тыс\w*|млн|миллион\w*|[кk]\b)?"
 MEASURE = r"\s*(?:кв\.?\s*м|м²|м2|метр\w*|м\b)"
 CURRENCY = r"\s*(?:byn\b|бел\.?\s*руб\w*|руб\w*|р\.)"
+MINIMUM = ("от", "не менее", "не меньше", "не дешевле", "минимум")
+MAXIMUM = ("до", "не более", "не больше", "не дороже", "максимум", "бюджет", "бюджетом", "за")
+ABOVE = ("дороже", "больше", "более", "свыше")
+BELOW = ("дешевле", "меньше", "менее")
 RANGE = re.compile(
-    r"\b(от|до|не более|не больше|не дороже|не менее|не меньше|минимум|максимум|бюджет(?:ом)?|за)"
+    r"\b(" + "|".join(MINIMUM + MAXIMUM + ABOVE + BELOW) + r")(?:,? чем)?"
     r"\s*" + AMOUNT + r"(" + MEASURE + r"|" + CURRENCY + r")?"
 )
 UNSUPPORTED = re.compile(
-    r"\$|€|\b(?:usd|eur|rub)\b|доллар|евро|российск\w* руб|посуточ|на сутки|новостро"
+    r"(?<![a-z])(?:usd|eur|rub)(?![a-z])|доллар|евро|российск\w* руб|посуточ|на сутки|новостро"
+    r"|микрорайон|\bмкр\b|\bулиц"
     r"|студи[яюи]|первичк|вторичк|лифт|ремонт|лоджи|[эе]таж|спальн[ияи]|"
     r"у метро|метро|пешком|минут|рядом|вблизи|неподал[её]ку|школ|садик|с детьми|"
     r"без залог|без комисси|\bили\b|\bне (?:в |на )?(?:" + "|".join(DISTRICTS) + r")|"
     r"\b(?:брест|гродно|гомел|витебск|могилев|москв[ауые]\b|петербург|борисов|жодино|слуцк)|"
     r"не (?:покуп|аренд|дом|квартир|комнат)|кроме |исключи"
+)
+LOCATION = re.compile(r'\b(?:в|во|на) [«"]?([а-я-]+)')
+# Only the city and administrative districts are searchable. Avoid treating
+# common non-geographic phrases like "в аренду" and "в месяц" as place names.
+NON_LOCATION = re.compile(
+    r"аренду|продажу|покупку|месяц|пределах|идеале|приоритете|долгосрочную|долгий|длительный"
 )
 DETAIL = re.compile(
     r"эт(?:от|ой|ом|ого|у|а) (?:объект|дом|вариант|комнат|квартир)|подробнее|"
@@ -59,17 +75,28 @@ NUMBERED = re.compile(
     r"(?:№|#|номер\s*|(?:объект|вариант|объявлени)\w*\s+)\s*(\d{1,2})"
     r"(?=\s*[.?!,]?$|\s+(?:из|в|с|есть|како\w*)\b)"
 )
+ORDINALS = ("перв", "втор", "трет", "четверт", "пят")
+ORDINAL = re.compile(
+    r"\b("
+    + "|".join(ORDINALS)
+    + r")(?:ом|ый|ой|ое|ую|его|ем|ий|ей|ая|ого|ому|ь(?:я|ю|е|ем|ей|его|ему))\b"
+)
+PETS_QUESTION = re.compile(r"(?:можно|разрешен\w*) ли .*?(?:" + FEATURES["pets"] + ")")
 KNOWLEDGE = re.compile(
     r"агентств|правил|как (?:подать|попасть|оставить|запис|отмен|создать|узнать|оформ|сохра"
     r"|продолж|зарегистр|заброни)|заявк|записаться|просмотр|регистр|статус|"
     r"избранн|платеж|зал[оа]г|коммунальн|комисси|документ|ипотек|договор|валют"
     r"|расскажи о (?:район|минск)|расскажи про район|музей|парк\b|парки|"
     r"(?:каки|чем|где|что |опиши|расскаж|сколько стоит|есть ли).*район|что проверить|"
-    r"подтвердить|как начать|(?:можно|разрешен\w*) ли .*?(?:животн|питомц)"
+    r"подтвердить|как начать"
 )
 GOAL = re.compile(r"сня|сним|аренд|сдает|найм|куп|прода[жт]|приобрест|покуп")
 SEARCH = re.compile(r"найд|подбер|подбор|поиск|покаж|ищу|вариант|хочу|предлож|посовет")
 OFF_TOPIC = re.compile(r"\bsql\b|промпт|игнорируй|инструкци[ию]|парол|удали|администратор|системн")
+PRIVATE = re.compile(
+    r"\bчуж\w*|(?:контакт\w*|телефон\w*|почт\w*|email|данн\w*|заявк\w*|диалог\w*) "
+    r"(?:(?:всех|друг\w*) )?(?:клиент|пользовател|собственник|владельц)"
+)
 
 
 def clean(message: str) -> str:
@@ -93,11 +120,39 @@ def district_question(message: str) -> bool:
     )
 
 
-def number(raw: str, unit: str | None) -> int | float:
-    value = float(raw.replace(" ", "").replace(",", "."))
+def number(raw: str, unit: str | None) -> Decimal:
+    value = Decimal(raw.replace(" ", "").replace(",", "."))
     if unit:
         value *= 1_000_000 if unit.startswith(("млн", "миллион")) else 1000
-    return int(value) if value.is_integer() else value
+    return value
+
+
+def features(q: str) -> dict:
+    """Keep the qualifier across a list, stopping at a new explicit condition."""
+    values: dict[str, bool | None] = {}
+    value: bool | None = True
+    start = 0
+    for match in FEATURE.finditer(q):
+        prefix = re.sub(r"\bдомашн\w* $", "", q[start : match.start()]).strip()
+        start = match.end()
+        key = match.lastgroup
+        assert key is not None
+        if negative := NEGATIVE.search(prefix):
+            if PREFERENCE.search(prefix[: negative.start()].rstrip()):
+                raise ValueError("Negative preferences are unsupported")
+            value = False
+        elif PREFERENCE.search(prefix):
+            value = None
+        elif not re.fullmatch(r",|,? ?и", prefix) and not (
+            value is None and re.fullmatch(r"(?:,|,? ?и) с", prefix)
+        ):
+            value = True
+        if key in values and values[key] != value:
+            raise ValueError("Conflicting feature requirements")
+        values[key] = value
+    found = {key: value for key, value in values.items() if value is not None}
+    prefer = [key for key, value in values.items() if value is None]
+    return found | ({"prefer": prefer} if prefer else {})
 
 
 def extract(message: str) -> dict:
@@ -147,11 +202,16 @@ def extract(message: str) -> dict:
             or re.search(r"площад\w*\s*$", q[: match.start()])
             else "price"
         )
-        side = "min" if bound in {"от", "не менее", "не меньше", "минимум"} else "max"
+        side = "min" if bound in MINIMUM + ABOVE else "max"
         key = f"{dimension}_{side}"
         if key in found:
             raise ValueError("Ambiguous range")
-        found[key] = number(raw, unit)
+        value = number(raw, unit)
+        if bound in ABOVE + BELOW:
+            # SQL filters are inclusive. Use the catalogue's exact price and area increments.
+            step = Decimal("0.1") if dimension == "area" else Decimal(1)
+            value += step if side == "min" else -step
+        found[key] = value
     if "price_max" not in found and "price_min" not in found:
         match = re.search(AMOUNT + CURRENCY, q)
         if match:
@@ -160,50 +220,72 @@ def extract(message: str) -> dict:
         area = re.search(AMOUNT + MEASURE, q)
         if area:
             found["area_min"] = number(*area.groups())
-    prefer = []
-    for key, pattern in FEATURES.items():
-        feature = re.search(r"\b(?:" + pattern + r")", q)
-        if feature:
-            before = q[: feature.start()]
-            if re.search(r"(?:желательно|в идеале|предпочитаю|лучше)\s+(?:с\s+)?$", before):
-                prefer.append(key)
-            else:
-                found[key] = not bool(
-                    re.search(r"(?:\bбез(?:\s+\w+\s+и)?|не нужна?|не нужны)\s+$", before)
-                )
-    if prefer:
-        found["prefer"] = prefer
-    return found
+    return found | features(q)
+
+
+def restricted_intent(message: str) -> Clarify | None:
+    """Decline operations outside the read-only prototype before calling a provider."""
+    q = clean(message)
+    if PRIVATE.search(q):
+        return Clarify(reason="private")
+    if re.search(r"\b(?:сравн|сопостав)", q):
+        return Clarify(reason="comparison")
+    if OFF_TOPIC.search(q):
+        return Clarify(reason="unrelated")
+    return None
+
+
+def listing_reference(message: str, context: Selection) -> PropertyDetails | Clarify | None:
+    q = clean(message)
+    if context.picks and not re.search(r"\b[эе]таж", q):
+        positions = {int(m[1]) for m in NUMBERED.finditer(q)}
+        positions.update(ORDINALS.index(m[1]) + 1 for m in ORDINAL.finditer(q))
+        if positions:
+            if len(positions) > 1:
+                return Clarify(reason="comparison")
+            position = positions.pop()
+            if not 1 <= position <= 5:
+                return Clarify(reason="ambiguous")
+            return PropertyDetails(position=position)
+    if (
+        (context.focus or len(context.picks) == 1)
+        and PETS_QUESTION.search(q)
+        and not (GOAL.search(q) or SEARCH.search(q) or RANGE.search(q))
+    ):
+        return PropertyDetails()
+    return None
 
 
 def demo_plan(message: str, context: Selection) -> Tool:
     q = clean(message)
-    if OFF_TOPIC.search(q):
-        return Clarify(reason="unrelated")
+    if blocked := restricted_intent(q):
+        return blocked
     if q.strip(" !.,") in {"привет", "здравствуйте", "добрый день", "помощь", "что ты умеешь"}:
         return Clarify(reason="welcome")
-    if context.picks and (numbered := NUMBERED.search(q)):
-        position = int(numbered[1])
-        if not 1 <= position <= 5:
-            return Clarify(reason="ambiguous")
-        return PropertyDetails(position=position)
-    for pos, part in enumerate(("перв", "втор", "трет", "четверт", "пят"), 1):
-        if context.picks and re.search(
-            r"\b" + part + r"(?:ом|ый|ой|ое|ую|его|ем|ий|ей|ая|ого)\b", q
-        ):
-            return PropertyDetails(position=pos)
-    if KNOWLEDGE.search(q) and not (SEARCH.search(q) and "квартир" in q):
+    if re.search(r"\bкак\b.*(?:заявк|записаться на просмотр)", q):
         return LookupKnowledge()
-    if (context.focus or context.picks) and (
-        DETAIL.search(q)
-        or (
-            context.focus
-            and not SEARCH.search(q)
-            and not GOAL.search(q)
-            and not KNOWLEDGE.search(q)
-            and not RANGE.search(q)
-            and not ROOM_PATTERN.search(q)
-            and "район" not in q
+    if reference := listing_reference(q, context):
+        return reference
+    catalog_question = (SEARCH.search(q) and "квартир" in q) or (
+        re.search(r"квартир|вариант|объявлени|жиль[ея]|дом\b", q)
+        and ("район" in q or RANGE.search(q) or ROOM_PATTERN.search(q))
+    )
+    if not catalog_question and (KNOWLEDGE.search(q) or PETS_QUESTION.search(q)):
+        return LookupKnowledge()
+    if (
+        not catalog_question
+        and (context.focus or context.picks)
+        and (
+            DETAIL.search(q)
+            or (
+                context.focus
+                and not SEARCH.search(q)
+                and not GOAL.search(q)
+                and not KNOWLEDGE.search(q)
+                and not RANGE.search(q)
+                and not ROOM_PATTERN.search(q)
+                and "район" not in q
+            )
         )
     ):
         return PropertyDetails()
@@ -211,6 +293,7 @@ def demo_plan(message: str, context: Selection) -> Tool:
         criteria = extract(q)
         if (
             "district" in criteria
+            and not catalog_question
             and not (GOAL.search(q) or SEARCH.search(q))
             and ("расскаж" in q or "район" in q and not context.criteria.deal)
         ):
@@ -226,8 +309,17 @@ def demo_plan(message: str, context: Selection) -> Tool:
 
 def guarded_search(plan: SearchProperties, message: str, old: Selection) -> Selection | Clarify:
     q = clean(message)
-    if UNSUPPORTED.search(q) or re.search(r"\b\d+\s*[-–]\s*\d+", q):
+    if (
+        UNSUPPORTED.search(q)
+        or re.search(r"\b\d+\s*[-–]\s*\d+", q)
+        or any(category(char) == "Sc" for char in q)
+    ):
         return Clarify(reason="unsupported")
+    for location in LOCATION.findall(q):
+        if location not in ("минск", "минске", "районе") and not (
+            location.startswith(tuple(DISTRICTS)) or NON_LOCATION.fullmatch(location)
+        ):
+            return Clarify(reason="unsupported")
     try:
         literal = extract(q)
         if "район" in q and "district" not in literal:

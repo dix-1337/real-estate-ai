@@ -1,6 +1,7 @@
 """PostgreSQL operation reservations. Charges survive removal of conversation content."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from http import HTTPStatus
 from uuid import UUID, uuid4
 
@@ -137,7 +138,7 @@ async def finish(
         raise ApplicationError(HTTPStatus.CONFLICT, "AI_REQUEST_FAILED")
 
 
-async def statuses(db: AsyncSession, ids: list[UUID]) -> dict[UUID, tuple[str, str]]:
+async def statuses(db: AsyncSession, ids: list[UUID]) -> dict[UUID, tuple[str, str, datetime]]:
     if not ids:
         return {}
     rows = (
@@ -145,10 +146,10 @@ async def statuses(db: AsyncSession, ids: list[UUID]) -> dict[UUID, tuple[str, s
             text("""
         SELECT id, CASE WHEN status='running'
                   AND created_at < clock_timestamp() - interval '90 seconds'
-                  THEN 'failed' ELSE status END AS status, mode
+                  THEN 'failed' ELSE status END AS status, mode, created_at
         FROM ai_usage WHERE id=ANY(:ids)
     """),
             {"ids": ids},
         )
     ).mappings()
-    return {row.id: (row.status, row.mode) for row in rows}
+    return {row.id: (row.status, row.mode, row.created_at) for row in rows}

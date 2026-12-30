@@ -39,7 +39,9 @@ class LookupKnowledge(StrictModel):
 class Clarify(StrictModel):
     """Ask for clarification, decline unsupported criteria or redirect an unrelated question."""
 
-    reason: Literal["goal", "unsupported", "unrelated", "ambiguous", "welcome"]
+    reason: Literal[
+        "goal", "unsupported", "unrelated", "ambiguous", "welcome", "private", "comparison"
+    ]
 
 
 class ComposeReply(StrictModel):

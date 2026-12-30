@@ -13,6 +13,7 @@ export default async function Catalog({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = queryOf(await searchParams);
+  const filters = Object.fromEntries(query);
   const [account, data] = await Promise.all([
     currentAccount(), getServerJson("/api/v1/properties", { query }).catch((failure: ApiError) =>
       "status" in failure.failure && failure.failure.status === 422 ? "invalid" as const : null),
@@ -22,16 +23,16 @@ export default async function Catalog({ searchParams }: {
       <h1 className="heading">Каталог жилья</h1>
       <Link href="/assistant" className="text-link">Подбор с AI <Icon name="diagonal" size={18} /></Link>
     </div>
-    <Filters key={query.toString()} values={Object.fromEntries(query)} invalid={data === "invalid"} />
+    <Filters key={query.toString()} values={filters} invalid={data === "invalid"} />
     {data === "invalid" ? <div className="empty" role="alert">
       <h2>Проверьте параметры поиска</h2>
       <p>Значения «от» не должны превышать «до». Фильтр «Можно с животными» действует только для аренды.</p>
       <Link className="text-link" href="/catalog">Сбросить фильтры</Link>
     </div> : !data ? <p role="alert" className="empty">Каталог временно недоступен. Попробуйте позже.</p> : <>
       <p className="result-count">Найдено объектов — <b>{data.total}</b> · Демо</p>
-      {data.items.length ?
+      {data.total ?
         <div className="listing-grid">
-          {data.items.map(item => <PropertyCard key={item.id} item={item}
+          {data.items.map(item => <PropertyCard key={item.id} item={item} catalogQuery={filters}
             clientId={account ? account.role === "client" ? account.id : null : undefined} />)}
         </div> : <div className="empty">
           <h2>Нет объявлений по вашему запросу</h2>

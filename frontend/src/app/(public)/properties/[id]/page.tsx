@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { queryOf } from "@/_pages/catalog/filters";
 import { ViewingForm } from "@/_pages/catalog/viewing-form";
 import { FavoriteButton } from "@/entities/property/favorite";
 import { deals, features, measures, price, type Feature } from "@/entities/property/info";
@@ -9,9 +10,13 @@ import { ApiError } from "@/shared/api/get-json";
 import { currentAccount, getServerJson } from "@/shared/api/server";
 import { Icon } from "@/shared/ui/icon";
 
-export default async function Details({ params }: { params: Promise<{ id: string }> }) {
+export default async function Details({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
+  const catalog = { pathname: "/catalog", query: Object.fromEntries(queryOf(await searchParams)) };
   const [account, item] = await Promise.all([
     currentAccount(),
     getServerJson("/api/v1/properties/{property_id}", { params: { property_id: id } })
@@ -23,11 +28,11 @@ export default async function Details({ params }: { params: Promise<{ id: string
   ]);
   if (!item) return <div className="empty">
     <p role="alert">Не удалось загрузить объявление. Попробуйте позже.</p>
-    <Link href="/catalog" className="text-link">Вернуться в каталог</Link>
+    <Link href={catalog} className="text-link">Вернуться в каталог</Link>
   </div>;
   const mayApply = !account || account.role === "client";
   return <>
-    <Link href="/catalog" className="text-link back-link"><Icon name="back" size={18} />В каталог</Link>
+    <Link href={catalog} className="text-link back-link"><Icon name="back" size={18} />В каталог</Link>
     <article className="detail-layout">
       <header className="detail-header">
         <h1 className="heading">{item.title}</h1>

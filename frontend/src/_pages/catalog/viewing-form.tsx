@@ -9,21 +9,25 @@ import type { Account, Viewing } from "@/entities/property/info";
 import { change, messageFor } from "@/shared/api/actions";
 import type { components } from "@/shared/api/schema";
 import { Icon } from "@/shared/ui/icon";
+import { useHydrated } from "@/shared/ui/use-hydrated";
 
+const maxNameLength = 100;
 const contact = z.object({
-  contact_name: z.string().trim().min(1).max(100),
-  email: z.email().max(254),
+  contact_name: z.string().trim().min(1).refine(name => [...name].length <= maxNameLength),
+  email: z.email({ pattern: z.regexes.html5Email }).max(254),
   phone: z.union([z.literal(""), z.string().regex(/^\+[1-9][0-9]{7,14}$/)]),
   note: z.string().trim().max(600),
 });
 
 export function ViewingForm({ propertyId, account }: { propertyId: string; account: Account | null }) {
+  const hydrated = useHydrated();
   const [receipt, setReceipt] = useState<Viewing>();
   const last = useRef<{ key: string; payload: string } | null>(null);
-  const { register, handleSubmit, formState: { isSubmitting, errors }, setError } =
+  const fullName = [account?.first_name, account?.last_name].filter(Boolean).join(" ");
+  const { register, handleSubmit, formState: { isReady, isSubmitting, errors }, setError } =
     useForm<z.input<typeof contact>>({
       defaultValues: {
-        contact_name: [account?.first_name, account?.last_name].filter(Boolean).join(" "),
+        contact_name: [...fullName].length <= maxNameLength ? fullName : account?.first_name ?? "",
         email: account?.email ?? "", phone: account?.phone ?? "", note: "",
       },
     });
@@ -56,14 +60,17 @@ export function ViewingForm({ propertyId, account }: { propertyId: string; accou
   return <form className="form-grid viewing-form" method="post" onSubmit={handleSubmit(send)}>
     <h2>Заявка на просмотр</h2>
     <p className="muted text-sm">Время согласуем с вами отдельно. Для демо укажите вымышленные контакты.</p>
-    <label>Имя<input required maxLength={100} autoComplete="given-name" {...register("contact_name")} /></label>
-    <label>Email<input type="email" required maxLength={254} autoComplete="email" {...register("email")} /></label>
-    <label>Телефон, если удобно<input type="tel" placeholder="+375…" maxLength={16} {...register("phone")} /></label>
-    <label>Пожелания<textarea placeholder="Например, в будни после 18 часов"
-      rows={2} maxLength={600} {...register("note")} /></label>
-    {errors.root && <p role="alert">{errors.root.message}</p>}
-    <button className="btn btn-primary" disabled={isSubmitting}>
-      {isSubmitting ? "Отправляем…" : "Оставить заявку"}
-    </button>
+    <fieldset className="form-grid min-w-0" disabled={!hydrated || !isReady || isSubmitting}>
+      <label>Имя<input required maxLength={maxNameLength} autoComplete="given-name" {...register("contact_name")} /></label>
+      <label>Email<input type="email" required maxLength={254} autoComplete="email" {...register("email")} /></label>
+      <label>Телефон, если удобно<input type="tel" placeholder="+375…" maxLength={16} {...register("phone")} /></label>
+      <label>Пожелания<textarea placeholder="Например, в будни после 18 часов"
+        rows={2} maxLength={600} {...register("note")} /></label>
+      {errors.root && <p role="alert">{errors.root.message}</p>}
+      <button className="btn btn-primary">
+        {isSubmitting ? "Отправляем…" : "Оставить заявку"}
+      </button>
+    </fieldset>
+    <noscript>Для отправки заявки нужен JavaScript.</noscript>
   </form>;
 }

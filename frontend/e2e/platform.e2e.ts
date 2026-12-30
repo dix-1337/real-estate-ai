@@ -80,3 +80,16 @@ test("admin creates, publishes and withdraws a listing", async ({ page }) => {
   await expect(row).toContainText("Снят с публикации");
   expect((await page.request.get("/api/v1/properties/" + item.id)).status()).toBe(404);
 });
+
+test("a guest can request a viewing with an email accepted by the API", async ({ page }) => {
+  await page.goto("/catalog?deal=sale");
+  await page.getByRole("article").first().getByRole("link").first().click();
+  await page.getByLabel("Имя", { exact: true }).fill("Арина");
+  await page.getByLabel("Email", { exact: true }).fill("qa!check@example.com");
+  const submitted = page.waitForResponse("**/api/v1/requests/viewings");
+  await page.getByRole("button", { name: "Оставить заявку" }).click();
+  const response = await submitted;
+  expect(response.status()).toBe(201);
+  expect(await response.json()).toMatchObject({ email: "qa!check@example.com", status: "new" });
+  await expect(page.getByRole("status")).toContainText("Заявка принята");
+});

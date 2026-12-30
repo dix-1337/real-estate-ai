@@ -5,11 +5,11 @@ import { FavoriteButton } from "./favorite";
 import { deals, photo, price, types, type Listing } from "./info";
 import { PropertyPhoto } from "./photo";
 
-export function PropertyCard({ item, clientId, heading: Heading = "h2" }: {
-  item: Listing; clientId?: string | null; heading?: "h2" | "h3";
+export function PropertyCard({ item, clientId, heading: Heading = "h2", catalogQuery }: {
+  item: Listing; clientId?: string | null; heading?: "h2" | "h3"; catalogQuery?: Record<string, string>;
 }) {
   return <article className="listing-card">
-    <Link href={"/properties/" + item.id} prefetch={false}>
+    <Link href={{ pathname: "/properties/" + item.id, query: catalogQuery }} prefetch={false}>
       <div className="cover">
         <PropertyPhoto src={photo(item, item.photos[0])} alt={item.title} />
       </div>

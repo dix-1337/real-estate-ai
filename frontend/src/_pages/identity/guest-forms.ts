@@ -14,8 +14,8 @@ export function useEmailToken() {
 
   useEffect(() => {
     const readFragment = () => {
-      if (window.location.hash) {
-        const fragment = window.location.hash.slice(1);
+      const fragment = window.location.hash.slice(1);
+      if (fragment && fragment !== "main-content") {
         token.current = /^[A-Za-z0-9_-]{43}$/.test(fragment) ? fragment : "";
         window.history.replaceState(window.history.state, "", window.location.pathname);
       }

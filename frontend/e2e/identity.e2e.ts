@@ -5,6 +5,28 @@ const accountA = "identity-e2e-1@example.com";
 const accountB = "identity-e2e-2@example.com";
 const password = "synthetic rooftop snowcap";
 
+test("skipping navigation preserves the email token on confirmation and recovery pages", async ({ page }) => {
+  for (const [path, action] of [
+    ["/verify-email", "Подтвердить Email"],
+    ["/reset-password", "Изменить пароль"],
+    ["/confirm-email", "Подтвердить новый Email"],
+  ]) {
+    await page.goto(path + "#" + "A".repeat(43));
+    const submit = page.getByRole("button", { name: action });
+    await expect(submit).toBeEnabled();
+    await expect(page).toHaveURL(path);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Перейти к содержанию" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(page).toHaveURL(path + "#main-content");
+    await expect(submit).toBeEnabled();
+    await page.evaluate(() => { location.hash = "invalid"; });
+    await expect(submit).toBeDisabled();
+    await expect(page).toHaveURL(path);
+  }
+});
+
 async function signIn(context: BrowserContext, origin: string, email: string) {
   const guest = await context.request.post(authPath + "/bootstrap", {
     data: {},

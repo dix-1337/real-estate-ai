@@ -68,7 +68,7 @@ async def exercise(app, session, monkeypatch):
         await seed_properties(sessions, PhotoStore())
         cfg = await client.get("assistant/config")
         assert cfg.json() == {"mode": "demo", "available": True}
-        body = ask()
+        body = ask("Снять квартиру до 1\u00a0800 BYN")
         assert (
             await client.post(MESSAGES, json=body, headers={"X-CSRF-Token": "x"})
         ).status_code == 403
@@ -76,6 +76,7 @@ async def exercise(app, session, monkeypatch):
         chunks = events(await client.post(MESSAGES, json=body), body)
         assert chunks[1]["type"] == "status"
         answer = chunks[-1]["turn"]["answer"]
+        assert chunks[-1]["turn"]["question"] == body["message"]
         assert len(answer["listings"]) == 5
         assert all(p["price"] <= 1800 for p in answer["listings"])
         uid = chunks[0]["conversation_id"]
@@ -228,6 +229,49 @@ async def competing(settings, session, monkeypatch):
         body = ask()
         assert events(await client.post(MESSAGES, json=body), body)[-1]["code"] == "AUTH_REQUIRED"
         assert (await client.get(HISTORY)).status_code == 401
+
+
+def test_stale_charge_survives_rejected_admission(database, migration_config, business_client):
+    command.upgrade(migration_config, "head")
+    settings = database.model_copy(
+        update={
+            "ai_mode": "real",
+            "llm_key": SecretStr("test-transport-only"),
+            "llm_model": "test-model",
+            "llm_base_url": "https://provider.invalid/v1",
+            "ai_daily_tokens": 1,
+        }
+    )
+
+    async def verify():
+        app = create_app(settings)
+        async with (
+            app.router.lifespan_context(app),
+            business_client(app, "client") as client,
+        ):
+            async with app.state.db_sessions.begin() as db:
+                await db.execute(
+                    text("""
+                    INSERT INTO ai_usage (
+                        id, subject, request_id, mode, model, status, charged_tokens, created_at
+                    ) VALUES (
+                        :id, :subject, :request, 'real', 'test-model', 'running', 1,
+                        clock_timestamp() - interval '91 seconds'
+                    )
+                    """),
+                    {"id": uuid4(), "subject": uuid4(), "request": uuid4()},
+                )
+            response = await client.post(MESSAGES, json=ask())
+            assert response.status_code == 429
+            assert response.json()["code"] == "AI_QUOTA_EXCEEDED"
+            async with app.state.db_sessions() as db:
+                row = (await db.execute(text("SELECT * FROM ai_usage"))).one()
+                assert row.status == "failed"
+                assert row.finished_at is not None
+                assert row.charged_tokens == UNCERTAIN_CHARGE
+                assert await db.scalar(text("SELECT count(*) FROM ai_turns")) == 0
+
+    asyncio.run(verify(), loop_factory=database_loop_factory)
 
 
 def test_real_generation_is_verified_before_stream_history_and_replay(

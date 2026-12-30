@@ -38,7 +38,10 @@ class Ask(BaseModel):
     def consistent(self) -> Self:
         if self.conversation_id and self.property_id:
             raise ValueError("A property can only be selected at the start of a conversation")
-        if any(not char.isprintable() and char not in "\r\n\t" for char in self.message):
+        # Preserve grouped prices copied from the catalogue verbatim for history and SSE.
+        if any(
+            not char.isprintable() and char not in "\r\n\t\u00a0\u202f" for char in self.message
+        ):
             raise ValueError("Invalid message")
         return self
 
@@ -202,6 +205,9 @@ async def forget(auth: Access, uid: UUID) -> None:
 
 
 async def begin(auth: Access, settings: Settings, body: Ask) -> Work:
+    # Old charges belong to earlier requests. A quota error must not roll them back.
+    async with auth.sessions.begin() as db:
+        await management.expire_stale(db)
     async with auth.transaction(*ROLES, guests=True) as db:
         reservation = await management.reserve(db, settings, auth.actor, body.request_id)
         if not reservation.created:

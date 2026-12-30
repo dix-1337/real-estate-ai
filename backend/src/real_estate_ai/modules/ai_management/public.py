@@ -25,11 +25,8 @@ class Reservation:
     created: bool
 
 
-async def reserve(
-    db: AsyncSession, settings: Settings, actor: Actor, request_id: UUID
-) -> Reservation:
-    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BUDGET_LOCK})
-    params = {"subject": actor.id, "request": request_id}
+async def expire_stale(db: AsyncSession) -> None:
+    """Settle interrupted requests even when the next admission will be denied."""
     await db.execute(
         text("""
         UPDATE ai_usage SET status='failed', finished_at=clock_timestamp(),
@@ -39,6 +36,13 @@ async def reserve(
     """),
         {"fallback": UNCERTAIN_CHARGE},
     )
+
+
+async def reserve(
+    db: AsyncSession, settings: Settings, actor: Actor, request_id: UUID
+) -> Reservation:
+    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BUDGET_LOCK})
+    params = {"subject": actor.id, "request": request_id}
     prior = (
         (
             await db.execute(

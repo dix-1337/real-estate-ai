@@ -136,10 +136,6 @@ REA_LLM_MODEL=cx/gpt-6-luna
 REA_AI_DAILY_TOKENS=200000
 ```
 
-The local limit covers a rolling 24-hour window for the entire backend.
-Each question reserves 32,768 tokens. A successful response with usage
-releases the unused portion. Failed calls or missing usage retain the
-reservation. The provider applies its own billing and key limits separately.
 The chat shows **Внешняя модель** when configured. To switch back, set
 `REA_AI_MODE=demo` and recreate the backend.
 
@@ -155,9 +151,10 @@ result over POST + SSE. After a disconnect, **Обновить диалог**
 reads the saved state without resubmitting the question. Interrupting a stream
 may still incur provider charges. The rolling 24-hour limits are 8 questions
 per guest session, 40 per client and 20 per staff account. A real request
-reserves one token against the shared allowance. Completed requests are charged
-at reported usage. Failed or unmetered requests count for at least 32768 tokens.
-In-flight requests can exceed the remaining allowance. Set spending limits at the provider as well.
+reserves one token against the backend's shared 24-hour allowance. Completed
+requests are charged at reported usage. Failed or unmetered requests count for
+at least 32,768 tokens. In-flight requests can exceed the remaining allowance.
+Set spending limits at the provider as well.
 
 ### Hybrid development
 

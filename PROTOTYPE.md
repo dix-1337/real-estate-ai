@@ -70,6 +70,21 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
   После сборки прошли 10/10 из responsive.e2e.ts и assistant.e2e.ts, 19/19 Vitest, ESLint,
   typecheck, проверка области миниатюр и ожидания ответа на ширинах 320–1440 px.
 
+### Итог проверки кода `9a44e67`
+
+- `uv run --directory backend --locked pytest -q --tb=short --cov=real_estate_ai --cov-branch`
+  прошёл 153/153 на PostgreSQL Testcontainers. Покрыто 2932/3235 строк и 644/794 ветвей.
+  Ruff и форматирование прошли на 77 файлах. Проверка генерации OpenAPI прошла.
+- Production-сборка в Compose, миграции с нуля до 0009 и
+  `npm --prefix frontend run test:e2e -- --workers=2` прошли 28/28.
+  После перезапуска отдельного стенда сохранились данные, WebP вернулся с HTTP 200.
+- Chromium, 37 контрольных точек на 1440×900, 1280×800, 768×1024, 390×844, без горизонтальной
+  прокрутки. Firefox прошёл выборочные сценарии. В WebKit первый Tab пропускает ссылки
+  и на контрольном HTML, остальные действия прошли с явным фокусом.
+- pip-audit и npm audit без находок на проверенных зависимостях. Trivy 0.76.2 дал
+  High/Critical для frontend 13/0, backend 42/2, PostgreSQL 207/5. Применимость требует
+  отдельной проверки в QLT-04. Живая LLM, CI и production gates не проверялись.
+
 ## Иллюстрации каталога · 22.12.2026
 
 База `5ba3fcd`, ветка `codex/prototype-first`. [64 новых WebP и промпты](backend/src/real_estate_ai/modules/properties/photos/README.md)

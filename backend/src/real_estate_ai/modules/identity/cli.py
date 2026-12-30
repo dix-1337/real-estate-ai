@@ -109,7 +109,11 @@ async def run(journal: Path, email: str, password_hash: str) -> bool:
     engine = create_database_engine(Settings.from_environment())
     try:
         return await first_admin(
-            async_sessionmaker(engine), journal, email, password_hash, operator_consent=True
+            async_sessionmaker(engine),
+            journal,
+            email,
+            password_hash,
+            operator_consent=True,
         )
     finally:
         await engine.dispose()

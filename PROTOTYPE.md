@@ -85,6 +85,11 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
   High/Critical для frontend 13/0, backend 42/2, PostgreSQL 207/5. Применимость требует
   отдельной проверки в QLT-04. Живая LLM, CI и production gates не проверялись.
 
+- Gitleaks при проверке 81 коммита вернул 1. В `112e128` на строке 112 identity/cli.py
+  правило generic-api-key приняло имя аргумента `operator_consent` за ключ. Значение там
+  булево, секрет отсутствует. Аргументы разнесены по строкам, Ruff и 2 теста first_admin
+  прошли. Историю и настройки сканера не меняли, историческое совпадение остаётся для CI.
+
 ## Иллюстрации каталога · 22.12.2026
 
 База `5ba3fcd`, ветка `codex/prototype-first`. [64 новых WebP и промпты](backend/src/real_estate_ai/modules/properties/photos/README.md)

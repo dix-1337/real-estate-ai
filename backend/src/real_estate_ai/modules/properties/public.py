@@ -33,7 +33,7 @@ DEMO_MEDIA = range(1, 74)  # 1–9 remain available for existing listings.
 
 
 class PropertyFields(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
 
     title: str = Field(min_length=3, max_length=140)
     description: str = Field(min_length=5, max_length=3000)

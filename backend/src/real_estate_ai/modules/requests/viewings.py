@@ -102,15 +102,21 @@ async def create_viewing(auth: Access, data: ViewingCreate) -> tuple[Viewing, bo
         if duplicate:
             raise ApplicationError(HTTPStatus.CONFLICT, "VIEWING_EXISTS")
         if guest:
-            recent = await db.scalar(
+            retry_after = await db.scalar(
                 text("""
-                SELECT count(*) FROM viewing_requests
+                SELECT ceil(extract(epoch FROM min(created_at) + interval '1 hour' - now()))::int
+                FROM viewing_requests
                 WHERE guest_id=:owner AND created_at >= now() - interval '1 hour'
+                HAVING count(*) >= 5
             """),
                 params,
             )
-            if recent >= 5:
-                raise ApplicationError(HTTPStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_EXCEEDED")
+            if retry_after is not None:
+                raise ApplicationError(
+                    HTTPStatus.TOO_MANY_REQUESTS,
+                    "RATE_LIMIT_EXCEEDED",
+                    retry_after=max(1, retry_after),
+                )
         row = (
             (
                 await db.execute(

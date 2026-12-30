@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from real_estate_ai.infrastructure.database import database_loop_factory
 from real_estate_ai.main import create_app
+from real_estate_ai.modules.identity import rate_limits
 from real_estate_ai.modules.properties.demo import demo_id, listing, seed_properties
 from real_estate_ai.modules.properties.public import CatalogQuery, search
 from real_estate_ai.modules.properties.writes import replace_photos
@@ -24,6 +25,97 @@ class PhotoStore:
 
     async def download(self, key):
         return self.items[key]
+
+
+def test_admin_previews_have_separate_bounded_quota(
+    database, migration_config, business_client, monkeypatch
+):
+    command.upgrade(migration_config, "head")
+
+    async def exercise_media():
+        app = create_app(database)
+        async with (
+            app.router.lifespan_context(app),
+            business_client(app, "admin") as admin,
+            business_client(app, "client") as client,
+        ):
+            store = app.state.storage = PhotoStore()
+            sessions = app.state.db_sessions
+            await seed_properties(sessions, store)
+            async with sessions() as db:
+                now = await rate_limits.server_time(db)
+
+            async def fixed_time(db):
+                return now
+
+            # Keep all requests in the same fixed window, including at a minute boundary.
+            monkeypatch.setattr(rate_limits, "server_time", fixed_time)
+            path = "admin/properties/media/10"
+            assert (await client.get(path)).status_code == 403
+            preview = await admin.get(path)
+            assert (
+                preview.status_code == 200
+                and preview.headers["cache-control"] == "private, no-store"
+            )
+            async with sessions.begin() as db:
+                assert (
+                    await db.scalar(text("SELECT count FROM rate_limits WHERE scope='api.peer'"))
+                    == 2
+                )
+                updated = await db.execute(
+                    text("UPDATE rate_limits SET count=199 WHERE scope='media.session' AND count=1")
+                )
+                assert updated.rowcount == 1
+            assert (await admin.get(path)).status_code == 200
+            exhausted = await admin.get(path)
+            assert exhausted.status_code == 429 and int(exhausted.headers["Retry-After"]) > 0
+            saved = await admin.post("admin/properties", json=listing(0)[0].model_dump())
+            assert saved.status_code == 201
+            async with sessions() as db:
+                assert (
+                    await db.scalar(
+                        text("SELECT sum(count) FROM rate_limits WHERE scope='api.session'")
+                    )
+                    == 2
+                )
+
+    asyncio.run(exercise_media(), loop_factory=database_loop_factory)
+
+
+def test_admin_json_obeys_property_types(database, migration_config, business_client):
+    command.upgrade(migration_config, "head")
+
+    async def exercise_admin():
+        app = create_app(database)
+        async with app.router.lifespan_context(app), business_client(app, "admin") as admin:
+            await seed_properties(app.state.db_sessions, PhotoStore())
+            fields = listing(0)[0].model_dump()
+            path = "admin/properties"
+            for key, wrong in {
+                "price": True,
+                "area": True,
+                "photos": [True],
+                "furnished": 1,
+                "rooms": "2",
+                "floor": True,
+                "floors": "10",
+                "balcony": "false",
+            }.items():
+                result = await admin.post(path, json=fields | {key: wrong})
+                assert result.status_code == 422, key
+            assert (await admin.get(path)).json()["total"] == 200
+            draft = await admin.post(path, json=fields | {"area": 45, "furnished": False})
+            assert draft.status_code == 201
+            edit = path + "/" + draft.json()["id"]
+            rejected = await admin.put(edit, json=fields | {"version": True})
+            assert rejected.status_code == 422
+            transition = edit + "/status"
+            invalid = await admin.post(transition, json={"version": True, "status": "active"})
+            assert invalid.status_code == 422
+            success = await admin.post(transition, json={"version": 1, "status": "active"})
+            assert success.status_code == 200 and success.json()["area"] == 45
+
+    asyncio.run(exercise_admin(), loop_factory=database_loop_factory)
 
 
 def test_catalog_on_existing_identity_database(database, migration_config):

@@ -11,6 +11,7 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine, database_loop_factory
 
 from .markers import MarkerConflict, publish_marker, sync_directory
+from .registration import CONSENT_VERSION
 from .repositories import audit, email_claimed, execute, lock_email, one
 from .security import HASHER, canonical_email, new_password
 
@@ -33,7 +34,12 @@ async def lock_admin(db: AsyncSession) -> None:
 
 
 async def first_admin(
-    sessions: async_sessionmaker[AsyncSession], journal: Path, email: str, password_hash: str
+    sessions: async_sessionmaker[AsyncSession],
+    journal: Path,
+    email: str,
+    password_hash: str,
+    *,
+    operator_consent: bool = False,
 ) -> bool:
     await asyncio.to_thread(sync_directory, journal)
     account, change = uuid4(), uuid4()
@@ -52,13 +58,20 @@ async def first_admin(
         reserved = await one(
             db,
             """
-            INSERT INTO accounts (id, email, role, status, pending_change_id, pending_expires_at)
-            VALUES (:id, :email, 'admin', 'pending', :change, clock_timestamp() + interval '1 day')
+            INSERT INTO accounts (
+                id, email, role, status, pending_change_id, pending_expires_at,
+                consent_version, consented_at
+            ) VALUES (
+                :id, :email, 'admin', 'pending', :change, clock_timestamp() + interval '1 day',
+                :consent, CASE WHEN :accepted THEN clock_timestamp() END
+            )
             ON CONFLICT (email) DO NOTHING RETURNING id
             """,
             id=account,
             email=email,
             change=change,
+            consent=CONSENT_VERSION if operator_consent else None,
+            accepted=operator_consent,
         )
         if reserved is None:
             raise BootstrapConflict("The email is already in use")
@@ -95,7 +108,9 @@ async def first_admin(
 async def run(journal: Path, email: str, password_hash: str) -> bool:
     engine = create_database_engine(Settings.from_environment())
     try:
-        return await first_admin(async_sessionmaker(engine), journal, email, password_hash)
+        return await first_admin(
+            async_sessionmaker(engine), journal, email, password_hash, operator_consent=True
+        )
     finally:
         await engine.dispose()
 
@@ -113,6 +128,14 @@ def main() -> int:
             password = new_password(getpass("Password: "))
             if password != new_password(getpass("Confirm password: ")):
                 raise ValueError("Passwords differ")
+        print(
+            f"Согласие {CONSENT_VERSION}. Я использую синтетические данные и согласен "
+            "на обработку Email и данных аккаунта для регистрации, подтверждения адреса "
+            "и входа в локальную демонстрацию Real Estate AI."
+        )
+        if input("Подтверждаете согласие? [да/нет] ").strip().casefold() not in {"да", "yes"}:
+            print("Согласие не подтверждено. Аккаунт не создан.", file=sys.stderr)
+            return 2
         created = asyncio.run(
             run(journal, email, HASHER.hash(password)), loop_factory=database_loop_factory
         )

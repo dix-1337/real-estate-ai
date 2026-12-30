@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -12,7 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import database_loop_factory
 from real_estate_ai.main import create_app
-from real_estate_ai.modules.identity import cli, security
+from real_estate_ai.modules.identity import cli, registration, security
 from real_estate_ai.modules.identity.repositories import execute, one, server_time
 from real_estate_ai.modules.identity.security import HASHER, token_digest
 from real_estate_ai.modules.identity.services import CLIENT_IDLE
@@ -416,3 +417,39 @@ def test_first_admin_reserves_once_and_journal_failure_closes_access(
             assert (await login(http, await guest(http))).status_code == 401
 
     run(exercise())
+
+
+def test_first_admin_cli_records_confirmed_demo_consent(migrated, monkeypatch, tmp_path, capsys):
+    settings = migrated.model_copy(update={"security_marker_dir": tmp_path})
+    answers = iter([EMAIL, "yes", "other-admin@example.com", "yes"])
+    monkeypatch.setattr(
+        cli,
+        "sys",
+        SimpleNamespace(
+            platform="linux",
+            argv=["cli"],
+            stdin=SimpleNamespace(isatty=lambda: True),
+            stderr=cli.sys.stderr,
+        ),
+    )
+    monkeypatch.setattr(Settings, "from_environment", lambda: settings)
+    monkeypatch.setattr(cli, "sync_directory", lambda path: None)
+    monkeypatch.setattr(cli, "publish_first_marker", lambda *args: None)
+    monkeypatch.setattr(cli, "input", lambda message: next(answers), raising=False)
+    monkeypatch.setattr(cli, "getpass", lambda prompt: PASSWORD)
+
+    async def record():
+        app = create_app(settings)
+        async with app.router.lifespan_context(app), app.state.db_sessions() as db:
+            row = await one(db, "SELECT * FROM accounts WHERE role='admin'")
+            assert row.email == EMAIL and row.status == "active"
+            assert row.consent_version == registration.CONSENT_VERSION
+            assert row.consented_at is not None and row.consented_at <= row.email_verified_at
+            assert (await one(db, "SELECT count(*) AS n FROM security_audit")).n == 1
+            return row.id, row.consented_at
+
+    assert cli.main() == 0
+    assert registration.CONSENT_VERSION in capsys.readouterr().out
+    initial = run(record())
+    assert cli.main() == 0
+    assert run(record()) == initial

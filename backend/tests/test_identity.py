@@ -72,6 +72,34 @@ def test_admin_cli_stops_before_echoed_password_input(monkeypatch, capsys, warni
     assert "hidden password input" in capsys.readouterr().err.lower()
 
 
+@pytest.mark.parametrize("confirmation", ["", "no", "yesterday"])
+def test_admin_cli_requires_explicit_consent(monkeypatch, confirmation):
+    answers = iter(["first-admin@example.com", confirmation])
+    changes = []
+
+    async def create_admin(*args):
+        changes.append(args)
+        return True
+
+    monkeypatch.setattr(
+        cli,
+        "sys",
+        SimpleNamespace(
+            platform="linux",
+            argv=["cli"],
+            stdin=SimpleNamespace(isatty=lambda: True),
+            stderr=cli.sys.stderr,
+        ),
+    )
+    monkeypatch.setattr(cli, "sync_directory", lambda path: None)
+    monkeypatch.setattr(cli, "input", lambda message: next(answers), raising=False)
+    monkeypatch.setattr(cli, "getpass", lambda prompt: "synthetic rooftop snowcap")
+    monkeypatch.setattr(cli, "run", create_admin)
+
+    assert cli.main() == 2
+    assert not changes
+
+
 def test_random_token_encoding_and_default_deny():
     value = bytes(range(32))
     encoded = security.encode_token(value)

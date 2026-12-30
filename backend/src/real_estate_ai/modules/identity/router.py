@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 from fastapi.routing import APIRoute
+from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from starlette.requests import ClientDisconnect
@@ -44,7 +45,7 @@ class IdentityRoute(APIRoute):
         async def route(request: Request) -> Response:
             try:
                 if request.method in MUTATIONS:
-                    request = await checked_json(request)
+                    request = await checked_json(request, empty_only=self.body_field is None)
                 return await handler(request)
             except ApplicationError as error:
                 headers = (
@@ -61,7 +62,7 @@ class IdentityRoute(APIRoute):
         return route
 
 
-async def checked_json(request: Request) -> Request:
+async def checked_json(request: Request, *, empty_only: bool) -> Request:
     settings = request.app.state.settings
     if request.headers.getlist("origin") != [settings.identity_origin]:
         raise IdentityError(HTTPStatus.FORBIDDEN, "CSRF_FAILED")
@@ -79,6 +80,16 @@ async def checked_json(request: Request) -> Request:
             body.extend(chunk)
     except ClientDisconnect as error:
         raise IdentityError(HTTPStatus.BAD_REQUEST, "BAD_REQUEST") from error
+
+    # FastAPI does not parse a body when the action has no request model.
+    # Accept both the absent body and the empty object sent by the browser.
+    if empty_only and body:
+        try:
+            EmptyBody.model_validate_json(body)
+        except ValidationError as error:
+            if any(item["type"] == "json_invalid" for item in error.errors(include_input=False)):
+                raise IdentityError(HTTPStatus.BAD_REQUEST, "BAD_REQUEST") from error
+            raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR") from error
 
     delivered = False
 

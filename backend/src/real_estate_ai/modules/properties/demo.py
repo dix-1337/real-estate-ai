@@ -252,7 +252,7 @@ async def _upgrade_gallery(
         params,
     )
     row = result.mappings().one_or_none()
-    if row is not None and PropertyFields.model_validate(row, extra="ignore") == original:
+    if row is not None and PropertyFields.model_validate(dict(row), extra="ignore") == original:
         await replace_photos(db, demo_id(index), photos)
         await db.execute(
             text("UPDATE properties SET version=version+1, updated_at=now() WHERE id=:id"),

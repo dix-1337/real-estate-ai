@@ -16,7 +16,7 @@ from .public import Actor, IdentityError, require_role
 from .rate_limits import Bucket
 from .router import MUTATIONS, IdentityRoute, cookies, csrf_header, error_responses, identity, peer
 from .schemas import Role
-from .services import SESSION_REQUIRED, resolve_actor, revalidate_actor
+from .services import SESSION_REQUIRED, revalidate_actor, usable_account
 
 
 def business_router(prefix: str) -> APIRouter:
@@ -67,15 +67,29 @@ class Access:
 
 
 async def access(request: Request) -> Access:
+    return await _access(request, media=False)
+
+
+async def admin_preview_access(request: Request) -> Access:
+    return await _access(request, media=True)
+
+
+async def _access(request: Request, *, media: bool) -> Access:
     auth = identity(request)
     await auth.rate.consume(Bucket("api.peer", peer(request), 600, 60))
     async with auth.sessions.begin() as db:
-        current = await resolve_actor(db, cookies(request))
-        if current is None:
+        current = await auth.browser_session(db, cookies(request), touch=True)
+        if current is None or (
+            current.actor.kind == "account" and not usable_account(current.account)
+        ):
             raise IdentityError(*SESSION_REQUIRED)
         if request.method in MUTATIONS:
             current.require_csrf(csrf_header(request))
-    await auth.rate.consume(Bucket("api.session", str(current.actor.session_id), 120, 60))
+    session = str(current.actor.session_id)
+    if media and request.method == "GET" and current.actor.role == "admin":
+        await auth.rate.consume(Bucket("media.session", session, 200, 60))
+    else:
+        await auth.rate.consume(Bucket("api.session", session, 120, 60))
     return Access(auth.sessions, current.actor, request.state.trace_id)
 
 

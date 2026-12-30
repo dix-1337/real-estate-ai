@@ -1,6 +1,8 @@
 import asyncio
+import json
 from uuid import uuid4
 
+import pytest
 from alembic import command
 from sqlalchemy import text
 from test_catalog import PhotoStore
@@ -12,6 +14,128 @@ from real_estate_ai.modules.properties.demo import demo_id, listing, seed_proper
 ADMIN = "admin/properties"
 FAVORITES = "account/favorites"
 VIEW = "requests/viewings"
+
+
+@pytest.fixture
+def viewing_app(database, migration_config):
+    command.upgrade(migration_config, "head")
+    return create_app(database)
+
+
+def test_stale_auth_cookie_allows_only_a_revalidated_guest(viewing_app, business_client):
+    async def exercise_guest(app):
+        async with (
+            app.router.lifespan_context(app),
+            business_client(app, "client") as client,
+            business_client(app) as guest,
+        ):
+            sessions = app.state.db_sessions
+            await seed_properties(sessions, PhotoStore())
+            auth_cookie = client.cookies["rea_session"]
+            account_csrf = client.headers["X-CSRF-Token"]
+            guest.cookies.set("rea_session", auth_cookie)
+            body = {
+                "property_id": str(demo_id(0)),
+                "contact_name": "Алексей",
+                "email": "visitor@example.com",
+                "idempotency_key": str(uuid4()),
+            }
+            # An active account always takes precedence over a stray guest cookie.
+            assert (await guest.post(VIEW, json=body)).status_code == 403
+            assert (await client.post("auth/logout", json={})).status_code == 204
+            context = (await guest.post("auth/bootstrap", json={})).json()
+            assert context["kind"] == "guest" and guest.cookies["rea_session"] == auth_cookie
+            assert (await guest.get("account/requests")).status_code == 401
+            assert (await guest.get("assistant/conversations")).status_code == 401
+            rejected = await guest.post(VIEW, json=body, headers={"X-CSRF-Token": account_csrf})
+            assert rejected.status_code == 403 and rejected.json()["code"] == "CSRF_FAILED"
+            guest.headers["X-CSRF-Token"] = context["csrf_token"]
+            assert (await guest.post(VIEW, json=body)).status_code == 201
+            response = await guest.post(
+                "assistant/messages", json={"request_id": str(uuid4()), "message": "Привет"}
+            )
+            assert response.status_code == 200
+            events = [
+                json.loads(s[6:]) for s in response.text.splitlines() if s.startswith("data: ")
+            ]
+            assert events[-1]["type"] == "completed"
+            dialog = "assistant/conversations/" + events[0]["conversation_id"]
+            assert (await guest.get(dialog)).status_code == 200
+            async with sessions() as db:
+                owner = (
+                    await db.execute(text("SELECT account_id, guest_id FROM viewing_requests"))
+                ).one()
+                assert owner.account_id is None and owner.guest_id is not None
+                assert (
+                    await db.scalar(text("SELECT session_id FROM ai_conversations"))
+                    == owner.guest_id
+                )
+
+    asyncio.run(exercise_guest(viewing_app), loop_factory=database_loop_factory)
+
+
+def test_actions_reject_unexpected_bodies_before_mutating(viewing_app, business_client):
+    async def exercise_actions(app):
+        async with app.router.lifespan_context(app), business_client(app, "client") as client:
+            await seed_properties(app.state.db_sessions, PhotoStore())
+            favorite = f"{FAVORITES}/{demo_id(0)}"
+            headers = {"Content-Type": "application/json"}
+            for content, expected in ((b"{", 400), (b"[1]", 422), (b'{"ignored":true}', 422)):
+                response = await client.put(favorite, content=content, headers=headers)
+                assert response.status_code == expected
+                assert response.headers["content-type"] == "application/problem+json"
+                assert (await client.get(FAVORITES)).json() == []
+            assert (await client.put(favorite, json={})).status_code == 204
+            denied = await client.request("DELETE", favorite, json={"ignored": True})
+            assert denied.status_code == 422 and len((await client.get(FAVORITES)).json()) == 1
+            assert (await client.delete(favorite, headers=headers)).status_code == 204
+            assert (await client.get(FAVORITES)).json() == []
+
+    asyncio.run(exercise_actions(viewing_app), loop_factory=database_loop_factory)
+
+
+def test_guest_viewing_retry_after_tracks_the_rolling_window(viewing_app, business_client):
+    async def exercise_limit(app):
+        async with app.router.lifespan_context(app), business_client(app) as guest:
+            await seed_properties(app.state.db_sessions, PhotoStore())
+
+            def request(index):
+                return {
+                    "property_id": str(demo_id(index)),
+                    "contact_name": "Алексей",
+                    "email": "visitor@example.com",
+                    "idempotency_key": str(uuid4()),
+                }
+
+            first = request(0)
+            assert (await guest.post(VIEW, json=first)).status_code == 201
+            for i in range(1, 5):
+                assert (await guest.post(VIEW, json=request(i))).status_code == 201
+            assert (await guest.post(VIEW, json=first)).status_code == 200
+            async with app.state.db_sessions.begin() as db:
+                await db.execute(
+                    text("""
+                        UPDATE viewing_requests SET created_at=now() - interval '30 minutes'
+                        WHERE property_id=:id
+                    """),
+                    {"id": demo_id(0)},
+                )
+            next_request = request(5)
+            limited = await guest.post(VIEW, json=next_request)
+            assert limited.status_code == 429 and limited.json()["code"] == "RATE_LIMIT_EXCEEDED"
+            assert 1790 <= int(limited.headers["Retry-After"]) <= 1800
+            async with app.state.db_sessions.begin() as db:
+                assert await db.scalar(text("SELECT count(*) FROM viewing_requests")) == 5
+                await db.execute(
+                    text("""
+                        UPDATE viewing_requests SET created_at=now() - interval '1 hour'
+                        WHERE property_id=:id
+                    """),
+                    {"id": demo_id(0)},
+                )
+            assert (await guest.post(VIEW, json=next_request)).status_code == 201
+
+    asyncio.run(exercise_limit(viewing_app), loop_factory=database_loop_factory)
 
 
 def test_access_lifecycle_and_deduplication(database, migration_config, business_client):

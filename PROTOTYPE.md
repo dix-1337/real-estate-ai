@@ -33,6 +33,14 @@ ID ниже показывают покрываемые части [ROADMAP](ROA
   `uv run --directory backend --locked pytest -q tests/integration/test_assistant.py --tb=short`
   прошёл 4/4 после двух воспроизведённых сбоев. Ruff check и format --check прошли.
 
+- Восстановлены гостевые действия после bootstrap с устаревшей cookie, защищённые маршруты
+  остаются закрыты. Добавлены подтверждение согласия через CLI, проверка типов JSON и пустых
+  действий, Retry-After заявок. Для GET превью Admin выделен лимит 200 за минуту на сессию
+  при общем ограничении 600 на адрес. Два открытия библиотеки не расходуют лимит сохранения.
+  В целевом pytest с Identity, каталогом, заявками и консультантом прошли 90/94. После
+  преобразования строк SQLAlchemy в dict прошли 7/7 в `tests/integration/test_catalog.py`
+  и `test_viewings.py`, повторный импорт в Compose добавил 0 объектов и 0 материалов.
+
 ## Иллюстрации каталога · 22.12.2026
 
 База `5ba3fcd`, ветка `codex/prototype-first`. [64 новых WebP и промпты](backend/src/real_estate_ai/modules/properties/photos/README.md)

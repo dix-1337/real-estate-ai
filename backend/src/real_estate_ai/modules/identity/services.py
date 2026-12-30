@@ -279,20 +279,22 @@ class Identity:
     async def bootstrap(self, cookies: Cookies, peer: str) -> SessionResult:
         await self._ordinary_rate(peer)
         async with self.sessions.begin() as db:
-            current = await self._bootstrap_session(db, cookies, touch=False)
+            current = await self.browser_session(db, cookies, touch=False)
             if current is None:
                 return await create_session(db)
         await self._session_rate(current)
         async with self.sessions.begin() as db:
-            current = await self._bootstrap_session(db, cookies, touch=True)
+            current = await self.browser_session(db, cookies, touch=True)
             if current is None:
                 return await create_session(db)
             return SessionResult(current)
 
     @staticmethod
-    async def _bootstrap_session(
+    async def browser_session(
         db: AsyncSession, cookies: Cookies, *, touch: bool
     ) -> CurrentSession | None:
+        # A stale auth cookie survives bootstrap to avoid overwriting a concurrent login.
+        # A reserved profile session still takes precedence but cannot perform business actions.
         current = await resolve_actor(db, cookies, touch=touch, pending_profile="either")
         if current is None and cookies.auth is not None:
             return await resolve_actor(db, Cookies(None, cookies.guest), touch=touch)

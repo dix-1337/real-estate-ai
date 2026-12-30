@@ -9,7 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from real_estate_ai.modules.identity.access import Access, access, business_router
+from real_estate_ai.modules.identity.access import (
+    Access,
+    access,
+    admin_preview_access,
+    business_router,
+)
 from real_estate_ai.problems import ApplicationError
 
 from .public import COLUMNS, Listing, PropertyFields, Status
@@ -43,7 +48,7 @@ class Edit(PropertyFields):
 
 
 class Transition(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
     status: Status
     version: int = Field(ge=1)
 
@@ -64,7 +69,7 @@ async def get_listing(db: AsyncSession, property_id: UUID, *, lock: bool = False
     )
     if row is None:
         raise ApplicationError(HTTPStatus.NOT_FOUND, "RESOURCE_NOT_FOUND")
-    return ManagedListing.model_validate(row)
+    return ManagedListing.model_validate(dict(row))
 
 
 @router.get("")
@@ -84,13 +89,17 @@ async def list_properties(
                 params,
             )
         ).mappings()
-        return ManagedPage(items=[ManagedListing.model_validate(row) for row in rows], total=total)
+        return ManagedPage(
+            items=[ManagedListing.model_validate(dict(row)) for row in rows], total=total
+        )
 
 
 @router.get(
     "/media/{media_id}", response_class=Response, responses={200: {"content": {"image/webp": {}}}}
 )
-async def preview(request: Request, auth: Authorized, media_id: int) -> Response:
+async def preview(
+    request: Request, auth: Annotated[Access, Depends(admin_preview_access)], media_id: int
+) -> Response:
     async with auth.transaction("admin") as db:
         key = await db.scalar(
             text("SELECT storage_key FROM property_media WHERE id=:id"), {"id": media_id}

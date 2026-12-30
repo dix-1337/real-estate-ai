@@ -32,6 +32,7 @@ export async function submit(path: string, body: object, csrf?: string, method =
     cache: "no-store",
     credentials: "same-origin",
     redirect: "error",
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined);

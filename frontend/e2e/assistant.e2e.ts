@@ -100,7 +100,33 @@ test("interrupted stream is recovered with GET without a second POST", async ({ 
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Поток прервался");
   await page.getByRole("button", { name: "Обновить диалог" }).click();
   await expect(dialog(page).getByRole("article")).toHaveCount(5);
+  await expect(input(page)).toHaveValue("");
+  await input(page).fill("Ещё один вопрос");
+  await page.route("**/api/v1/assistant/conversations/*", route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.getByRole("button", { name: "Обновить диалог" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Не удалось открыть");
+  await expect(dialog(page).getByRole("article")).toHaveCount(5);
+  await expect(input(page)).toHaveValue("Ещё один вопрос");
+  await page.getByRole("button", { name: "Обновить диалог" }).click();
+  await expect(input(page)).toBeEnabled();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(input(page)).toHaveValue("Ещё один вопрос");
   expect(calls).toBe(1);
+});
+
+test("a change from demo to real blocks sending the question", async ({ page }) => {
+  await demoMode(page);
+  await page.goto("/assistant");
+  let sent = false;
+  await page.route("**/api/v1/assistant/config", route => route.fulfill({ json: { mode: "real", available: true } }));
+  await page.route("**/api/v1/assistant/messages", route => {
+    sent = true;
+    return route.abort();
+  });
+  await page.getByRole("button", { name: first }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Режим консультанта изменился");
+  await expect(input(page)).toHaveValue(first);
+  expect(sent).toBe(false);
 });
 
 test("phone shows one complete recommendation at a time and keeps the composer visible", async ({ page }) => {

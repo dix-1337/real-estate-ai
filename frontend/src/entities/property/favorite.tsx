@@ -52,7 +52,7 @@ function Toggle({ id, account, label }: { id: string; account: string; label: bo
 
   return <>
     <button className={label ? "btn btn-light" : "heart"} type="button" aria-pressed={favorite}
-      aria-label={title} title={title} onClick={toggle} disabled={pending || saved.isPending}>
+      aria-label={title} title={title} onClick={toggle} disabled={pending || saved.isPending || saved.isError}>
       <Icon name="heart" filled={favorite} />{label && title}
     </button>
     {(error || saved.isError) && <span role="alert" className="favorite-error">

@@ -44,6 +44,7 @@ function Editor({ adminId, item, close, saved }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     if (!photos.length) return setError("Выберите хотя бы одну фотографию.");
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? "").trim();
@@ -63,18 +64,23 @@ function Editor({ adminId, item, close, saved }: {
       else await change(adminId, api, fields);
       saved(item ? "Изменения сохранены" : "Черновик создан");
     } catch (failure) {
-      setError(messageFor(failure));
+      setError(failure instanceof DOMException && failure.name === "TimeoutError"
+        ? "Ответ не получен. Перед повторным сохранением проверьте список объектов."
+        : messageFor(failure));
       setBusy(false);
     }
   }
 
-  return <dialog ref={dialog} onCancel={close} className="editor" aria-labelledby="editor-title">
-    <form method="post" className="editor-form" onSubmit={save}>
+  return <dialog ref={dialog} onCancel={event => {
+    if (busy) event.preventDefault();
+    else close();
+  }} className="editor" aria-labelledby="editor-title">
+    <form method="post" className="editor-form" aria-busy={busy} onSubmit={save}>
       <div className="section-head">
         <h2 id="editor-title">{item ? "Редактировать объект" : "Новый объект"}</h2>
-        <button type="button" className="close-editor" aria-label="Закрыть" onClick={close}><Icon name="close" /></button>
+        <button type="button" className="close-editor" disabled={busy} aria-label="Закрыть" onClick={close}><Icon name="close" /></button>
       </div>
-      <div className="editor-fields form-grid">
+      <fieldset disabled={busy} className="editor-fields form-grid">
         <label>Название<input name="title" defaultValue={item?.title} required minLength={3} maxLength={140} /></label>
         <div className="pairs">
           <label>Сделка<select name="deal" value={deal} onChange={e => setDeal(e.target.value as Fields["deal"])}>
@@ -118,7 +124,7 @@ function Editor({ adminId, item, close, saved }: {
               </button>)}
           </div>
         </fieldset>
-      </div>
+      </fieldset>
       <div className="editor-footer">
         {error && <p role="alert">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>
@@ -162,7 +168,7 @@ export function PropertyManager({ items, adminId, children }: {
   return <>
     <div className="section-head">
       <h1 className="heading">Управление объектами</h1>
-      <button className="btn btn-primary" onClick={() => setSelected(null)}>
+      <button className="btn btn-primary" disabled={busy} onClick={() => setSelected(null)}>
         <Icon name="plus" />Добавить объект
       </button>
     </div>
@@ -187,7 +193,7 @@ export function PropertyManager({ items, adminId, children }: {
         </div>
         <div className="inline-actions">
           {["draft", "active", "inactive"].includes(item.status) &&
-            <button className="btn btn-light" onClick={() => setSelected(item)}>Изменить</button>}
+            <button className="btn btn-light" disabled={busy} onClick={() => setSelected(item)}>Изменить</button>}
           {targets(item).map(status => <button key={status} disabled={busy}
             className={status === "active" ? "btn btn-primary" : "btn change-status"}
             onClick={() => transition(item, status)}>{actions[status]}</button>)}

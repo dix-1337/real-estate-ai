@@ -62,7 +62,7 @@ body:has(.editor[open]) { overflow: hidden; }
 .editor .section-head { margin: 0; padding: 12px var(--pad); border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
 .close-editor { display: grid; flex-shrink: 0; place-items: center; width: 42px; height: 42px; border-radius: var(--radius); }
 .close-editor:hover { background: var(--surface); }
-.editor-fields { overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--pad); scroll-padding: 18px; }
+.editor-fields { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--pad); scroll-padding: 18px; }
 .pairs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
 .editor-fields .thumbs { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); }
 .editor-fields .thumbs button { width: 100%; }

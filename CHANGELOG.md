@@ -47,3 +47,12 @@
   Production task acceptance and release gates remain separate.
 - Documented coordinated PostgreSQL and S3 backup and restore for the local
   Compose stack.
+
+### Fixed
+
+- Preserve catalog filters, pending edits and conversation drafts during navigation
+  and transient failures. Recheck the assistant mode before submitting a question.
+- Validate listing and action payloads, restore guest actions after session expiry,
+  and keep photo previews from exhausting the administrator's save quota.
+- Respect explicit search limits and numbered follow-ups in chat, keep history
+  ordered after clock adjustments and settle interrupted usage before admission.

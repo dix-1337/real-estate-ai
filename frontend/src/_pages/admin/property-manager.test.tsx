@@ -1,11 +1,32 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import * as actions from "@/shared/api/actions";
 import { PropertyManager } from "./property-manager";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+test("keeps the same draft locked while saving and editable after failure", async () => {
+  const request = Promise.withResolvers<never>();
+  vi.spyOn(actions, "change").mockReturnValue(request.promise);
+  render(<PropertyManager adminId="admin" items={[]}>{null}</PropertyManager>);
+  fireEvent.click(screen.getByRole("button", { name: "Добавить объект" }));
+  const title = screen.getByLabelText<HTMLInputElement>("Название");
+  fireEvent.change(title, { target: { value: "Мой черновик" } });
+  fireEvent.submit(title.form!);
+  expect(title.matches(":disabled")).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Закрыть" }).disabled).toBe(true);
+  expect(fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }))).toBe(false);
+  request.reject(new Error("offline"));
+  await screen.findByRole("alert");
+  expect(title.matches(":disabled")).toBe(false);
+  expect(title.value).toBe("Мой черновик");
+});
 
 test("offers only current photos in a new draft and limits the selection to nine", () => {
   render(<PropertyManager adminId="admin" items={[]}>{null}</PropertyManager>);

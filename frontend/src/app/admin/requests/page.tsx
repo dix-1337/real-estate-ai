@@ -2,12 +2,14 @@ import { listQuery, StatusFilter, type ListParams } from "@/_pages/admin/status-
 import { Requests } from "@/_pages/clients/requests";
 import { viewingLabels } from "@/entities/property/info";
 import { getPrivateJson, requireAccount } from "@/shared/api/server";
+import { AccountUnavailable } from "@/shared/ui/account-unavailable";
 import { Pager } from "@/shared/ui/pager";
 
 export const metadata = { title: "Заявки на просмотр · Real Estate AI" };
 
 export default async function Page({ searchParams }: { searchParams: ListParams }) {
   const admin = await requireAccount("admin");
+  if (!admin) return <AccountUnavailable />;
   const query = await listQuery(searchParams);
   const data = await getPrivateJson("/api/v1/admin/requests", query).catch(() => null);
   return <main id="main-content" tabIndex={-1} className="shell public-main">

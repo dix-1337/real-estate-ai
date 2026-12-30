@@ -2,12 +2,14 @@ import { PropertyManager } from "@/_pages/admin/property-manager";
 import { listQuery, StatusFilter, type ListParams } from "@/_pages/admin/status-filter";
 import { statusLabels } from "@/entities/property/info";
 import { getPrivateJson, requireAccount } from "@/shared/api/server";
+import { AccountUnavailable } from "@/shared/ui/account-unavailable";
 import { Pager } from "@/shared/ui/pager";
 
 export const metadata = { title: "Управление объектами · Real Estate AI" };
 
 export default async function Page({ searchParams }: { searchParams: ListParams }) {
   const admin = await requireAccount("admin");
+  if (!admin) return <AccountUnavailable />;
   const query = await listQuery(searchParams);
   const data = await getPrivateJson("/api/v1/admin/properties", query).catch(() => null);
   const filters = <StatusFilter labels={statusLabels} current={query.get("status")} base="/admin" />;

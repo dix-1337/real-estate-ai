@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { demoPhotos, districts } from "@/entities/property/info";
+import { getJson } from "@/shared/api/get-json";
 import { csrfFor } from "@/shared/api/actions";
 import { IdentityRequestError } from "@/shared/api/identity-client";
 import type { components } from "@/shared/api/schema";
@@ -105,10 +106,14 @@ export async function readAnswer(
 }
 
 export async function sendQuestion(
-  account: string | null, request: Api["Ask"], signal: AbortSignal,
+  account: string | null, mode: Api["Configuration"]["mode"], request: Api["Ask"], signal: AbortSignal,
   onProgress: (event: Progress) => void,
 ) {
   const csrf = await csrfFor(account);
+  const current = await getJson("/api/v1/assistant/config");
+  if (current.mode !== mode) throw new IdentityRequestError(0, "AI_MODE_CHANGED");
+  if (!current.available) throw new IdentityRequestError(0, "AI_UNAVAILABLE");
+  signal.throwIfAborted();
   const response = await fetch("/api/v1/assistant/messages", {
     method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(65_000)]),

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { change, messageFor } from "@/shared/api/actions";
-import { getJson } from "@/shared/api/get-json";
+import { ApiError, getJson } from "@/shared/api/get-json";
 import type { components } from "@/shared/api/schema";
 import { Icon } from "@/shared/ui/icon";
 import { useHydrated } from "@/shared/ui/use-hydrated";
@@ -40,6 +40,7 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
   const [earlier, setEarlier] = useState(false);
   const [mobileHistory, setMobileHistory] = useState(false);
   const [page, setPage] = useState(1);
+  const restoredRequest = useRef<string | null>(null);
   const followStream = useRef(true);
   const active = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -88,12 +89,13 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
     setConversation(undefined);
     setError("");
     setPending(undefined);
+    restoredRequest.current = null;
     setDraft("");
     setMobileHistory(false);
   }
 
   async function load(id: string, before?: string) {
-    if (!before) reset();
+    if (active.current || reading) return;
     const task = new AbortController();
     active.current = task;
     setReading(true);
@@ -105,13 +107,35 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
           query: before ? new URLSearchParams({ before }) : undefined,
         },
       ));
-      if (task.signal.aborted || data.id !== id) return;
+      if (task.signal.aborted) return;
+      if (data.id !== id) throw new Error("Unexpected conversation");
+      if (conversation !== id) setFocus(undefined);
+      if (conversation !== id || data.turns.some(turn =>
+        turn.request_id === restoredRequest.current && turn.status === "completed")) {
+        restoredRequest.current = null;
+        setDraft("");
+      }
+      setMobileHistory(false);
       setConversation(data.id);
       setEarlier(data.has_earlier);
       setTurns(old => before ? [...data.turns, ...old] : data.turns);
       if (!before) scrollToLatest();
-    } catch {
-      if (!task.signal.aborted) setError("Не удалось открыть диалог. Проверьте соединение и сессию.");
+    } catch (failure) {
+      if (task.signal.aborted) return;
+      if (failure instanceof ApiError && "status" in failure.failure) {
+        const { status } = failure.failure;
+        if (status === 401 || status === 403) {
+          reset();
+          query.clear();
+          window.location.reload();
+          return;
+        }
+        if (status === 404) {
+          if (id === conversation) reset();
+          refreshHistory();
+        }
+      }
+      setError("Не удалось открыть диалог. Проверьте соединение и сессию.");
     } finally {
       if (!task.signal.aborted) {
         setReading(false);
@@ -144,9 +168,11 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
 
   async function ask(input: string) {
     const message = input.trim();
-    if (!message || active.current || disabled) return;
+    if (!message || active.current || disabled || !config) return;
     const task = new AbortController();
     active.current = task;
+    const requestId = crypto.randomUUID();
+    restoredRequest.current = null;
     setDraft("");
     setError("");
     setMobileHistory(false);
@@ -154,8 +180,8 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
     setPending({ question: message, status: "Читаю вопрос", text: "" });
     scrollToLatest();
     try {
-      const turn = await sendQuestion(accountId, {
-        request_id: crypto.randomUUID(), message, conversation_id: conversation,
+      const turn = await sendQuestion(accountId, config.mode, {
+        request_id: requestId, message, conversation_id: conversation,
         property_id: conversation ? undefined : focus,
       }, task.signal, event => {
         if (task.signal.aborted) return;
@@ -170,6 +196,7 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
     } catch (failure) {
       if (!task.signal.aborted) {
         setError(messageFor(failure));
+        restoredRequest.current = requestId;
         setDraft(message);
       }
     } finally {
@@ -204,7 +231,7 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
           {history.isPending && <p className="muted text-sm">Загружаю диалоги…</p>}
           {history.data?.length === 0 && <p className="muted text-sm">Здесь появятся ваши диалоги.</p>}
           {history.data?.map(item => <button key={item.id} className="history-item" type="button"
-            disabled={reading} aria-current={item.id === conversation ? "true" : undefined}
+            disabled={reading || !!pending} aria-current={item.id === conversation ? "true" : undefined}
             onClick={() => load(item.id)}>
             <span>{item.title}</span><small>{new Date(item.updated_at).toLocaleDateString("ru-RU")}</small>
           </button>)}
@@ -270,7 +297,10 @@ export function Assistant({ accountId, client, config, propertyId, propertyTitle
         <form className="composer" onSubmit={event => { event.preventDefault(); void ask(draft); }}>
           <textarea rows={2} placeholder="Сообщение консультанту"
             disabled={disabled} aria-label="Сообщение" aria-describedby="chat-privacy" value={draft} maxLength={800}
-            onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+            onChange={event => {
+              restoredRequest.current = null;
+              setDraft(event.target.value);
+            }} onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 void ask(draft);

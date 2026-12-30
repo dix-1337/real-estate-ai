@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getBackendOrigin } from "./backend-origin";
-import { getJson, type JsonGetPath } from "./get-json";
+import { ApiError, getJson, type JsonGetPath } from "./get-json";
 
 export function getServerJson<Path extends JsonGetPath>(
   path: Path, options?: { params?: Record<string, string>; query?: URLSearchParams },
@@ -36,14 +36,24 @@ export async function getServerAccount() {
   return getJson("/api/v1/auth/me", getBackendOrigin(), await getAccountCookie());
 }
 
-export const currentAccount = cache(async () => {
+const readAccount = cache(async () => {
   if (!await hasServerAccountCookie()) return null;
-  return getServerAccount().catch(() => null);
+  return getServerAccount().catch((error: unknown) => {
+    if (error instanceof ApiError && "status" in error.failure && error.failure.status === 401) {
+      return null;
+    }
+    return undefined;
+  });
 });
 
+export async function currentAccount() {
+  return (await readAccount()) ?? null;
+}
+
 export async function requireAccount(role: "client" | "admin") {
-  const account = await currentAccount();
-  if (!account) redirect("/login");
+  const account = await readAccount();
+  if (account === undefined) return null;
+  if (account === null) redirect("/login");
   if (account.role !== role) redirect("/");
   return account;
 }

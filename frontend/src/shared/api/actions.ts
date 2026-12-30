@@ -22,6 +22,7 @@ export function messageFor(error: unknown) {
       case "VIEWING_EXISTS": return "На этот объект уже есть активная заявка.";
       case "DEMO_MEDIA_MISSING": return "Фотографии ещё не загружены. Запустите импорт демоданных.";
       case "AI_UNAVAILABLE": return "Консультант временно недоступен. Вы можете открыть каталог.";
+      case "AI_MODE_CHANGED": return "Режим консультанта изменился. Вопрос не отправлен. Обновите страницу.";
       case "AI_BUSY": return "Дождитесь окончания предыдущего ответа.";
       case "AI_STREAM_INTERRUPTED": return "Поток прервался. Проверьте результат в диалоге.";
       case "AI_REQUEST_FAILED": return "Не удалось получить ответ. Каталог остаётся доступным.";

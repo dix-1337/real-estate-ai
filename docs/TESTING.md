@@ -64,19 +64,52 @@ OpenAPI drift и Chromium smoke запускаются после readiness Comp
 и свободные loopback-порты. Передавайте адрес backend в `run check`,
 а origin frontend при необходимости через `REA_E2E_ORIGIN`.
 
-Identity E2E использует два синтетических Client для входа и три с исходной
-сессией, привязанной к незавершённой смене пароля или Email. Установите
-`REA_DB_NAME=real_estate_e2e` до запуска отдельного проекта Compose. После
-readiness выполните из корня (PowerShell):
+Для полного прогона нужен новый проект Compose с отдельными томами. Проверки
+смены пароля и Email завершают одноразовые операции. При повторном полном
+прогоне выберите новое имя проекта и свободные порты. Тестовые учётные записи
+не предназначены для рабочей демонстрации. Следующий пример для PowerShell
+использует порты, отличные от быстрого запуска из README. Выполните в новой
+сессии из корня с установленными зависимостями и Chromium.
 
 ```powershell
-Get-Content -Raw backend/tests/seed_identity_e2e.py |
-  docker compose --env-file .env.example -p <test-project> exec -T backend /app/.venv/bin/python -
-npm --prefix frontend run test:e2e
+$env:COMPOSE_PROJECT_NAME = "rea-check-" + [guid]::NewGuid().ToString("N")
+$env:REA_DB_NAME = "real_estate_e2e"
+$env:REA_DB_PORT = "55461"
+$env:REA_BACKEND_PORT = "8121"
+$env:REA_FRONTEND_PORT = "3121"
+$env:REA_S3_PORT = "8431"
+$env:REA_SMTP_PORT = "1121"
+$env:REA_MAILPIT_PORT = "8125"
+$env:REA_E2E_ORIGIN = "http://127.0.0.1:3121"
+$env:REA_E2E_MAILPIT_ORIGIN = "http://127.0.0.1:8125"
+$env:REA_AI_MODE = "demo"
+docker compose --env-file .env.example up --build --wait --wait-timeout 180
+npm --prefix tools/openapi run check -- http://127.0.0.1:8121/openapi.json
+docker compose --env-file .env.example exec -T backend /app/.venv/bin/python -m real_estate_ai.demo
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -Raw -Encoding utf8 backend/tests/check_retrieval.py |
+  docker compose --env-file .env.example exec -T backend /app/.venv/bin/python -
+Get-Content -Raw -Encoding utf8 backend/tests/seed_identity_e2e.py |
+  docker compose --env-file .env.example exec -T backend /app/.venv/bin/python -
+npm --prefix frontend run test:e2e -- --workers=2
+docker compose --env-file .env.example stop
 ```
 
+Импорт загружает проверенные по SHA-256 веса Multilingual E5 small в отдельный
+том и строит индекс из 30 материалов. Для первого запуска требуется доступ к
+Hugging Face. Скрипт `check_retrieval.py` проверяет 17 контрольных вопросов,
+включая отсутствие фактов. Он использует ONNX Runtime на CPU, pgvector и
+русский полнотекстовый поиск. В браузере `assistant.e2e.ts` проверяет режим
+`demo` до отправки вопросов, карточки, источники, историю и обрыв SSE.
+`platform.e2e.ts` проходит путь от каталога до обработки заявки и проверяет
+публикацию. В этих тестах нет вызовов внешней LLM. Тесты шлюза с MockTransport
+проверяют контракт SDK. Проверка реального провайдера требует отдельного
+разрешения, ключа и бюджета.
+
 В Bash передайте в ту же команду `exec -T` файл через перенаправление stdin.
-Фикстура проверяет имя базы, миграция должна быть уже применена.
+Фикстура проверяет имя базы и создаёт три тестовых Client для входа, ещё
+три с незавершённой сменой пароля или Email и одного Admin. Миграция должна
+быть уже применена.
 Сценарии регистрации и восстановления пароля читают доставленные письма
 через API Mailpit. Восстановление проверяет удаление токена из URL,
 отзыв ранее открытой сессии и повторный вход с новым паролем.

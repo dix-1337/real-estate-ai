@@ -1,0 +1,141 @@
+.shell { width: min(1440px, 100% - var(--gutter) * 2); margin-inline: auto; }
+.public-main { padding-block: 36px 64px; }
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 20;
+  padding: 10px 16px;
+  color: white;
+  background: var(--active);
+  border-radius: var(--radius);
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: none; }
+.topbar { background: white; border-bottom: 1px solid var(--line); }
+body:has(.hero) .topbar { border-color: transparent; }
+.masthead, .wordmark, .primary-nav, .account-nav {
+  display: flex;
+  align-items: center;
+}
+.masthead { min-height: 68px; gap: clamp(28px, 4vw, 68px); font-weight: 520; }
+.wordmark { gap: 11px; font-size: 1.44rem; font-weight: 790; letter-spacing: -.035em; white-space: nowrap; }
+.wordmark svg { color: var(--primary); }
+.primary-nav { gap: clamp(20px, 2.5vw, 40px); }
+.primary-nav a, .register-link { padding-block: 11px; }
+.primary-nav [aria-current], .account-nav [aria-current] { color: var(--primary); }
+.primary-nav [aria-current] { text-decoration: underline 2px; text-underline-offset: .45em; }
+.short-name { display: none; }
+.account-nav { margin-left: auto; gap: 28px; }
+.account-nav .btn { min-height: 40px; padding: 7px 16px; border-color: var(--ink); font-weight: 540; }
+
+.btn, .text-link, .section-head, .inline-actions, .status-nav, .thumbs, .pager,
+.location, .notice strong, .request-row, .demo-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn {
+  min-height: 46px;
+  padding: 10px 18px;
+  justify-content: center;
+  text-align: center;
+  border-radius: var(--radius);
+  font-weight: 580;
+  line-height: 1.35;
+}
+.btn-primary, .btn-dark { background: var(--primary); color: white; }
+.btn-light { color: var(--ink); background: white; border: 1px solid var(--field-line); }
+.btn-soft { color: var(--primary); background: var(--tint); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.text-link { width: fit-content; color: var(--primary); font-weight: 560; }
+.text-link svg, .hero-link svg { transition: transform .24s var(--ease); }
+@media (hover: hover) {
+  .primary-nav a:hover, .register-link:hover { color: var(--primary); }
+  .btn-primary:hover:not(:disabled), .btn-dark:hover:not(:disabled) { background: var(--active); }
+  .btn-light:hover:not(:disabled), .btn-soft:hover:not(:disabled) {
+    background: var(--tint);
+    color: var(--active);
+    border-color: var(--primary);
+  }
+  .text-link:hover { color: var(--active); text-decoration: underline; }
+  .hero-link:hover svg { transform: translate(2px,-2px); }
+  .section-head .text-link:hover svg:last-child { transform: translateX(3px); }
+}
+.muted, .location, .district, .result-count, .demo-foot { color: var(--muted); }
+.heading, .section-head h2 { font-size: 2.375rem; font-weight: 710; letter-spacing: -.035em; line-height: 1.15; text-wrap: balance; }
+.section-head { justify-content: space-between; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.empty { padding: clamp(24px, 5vw, 70px); display: grid; justify-items: center; gap: 16px; text-align: center; background: var(--surface); border-radius: var(--photo-radius); }
+.empty h2, .editor h2 { font-size: 1.25rem; font-weight: 650; letter-spacing: -.022em; }
+.empty p { max-width: 54ch; }
+.empty .inline-actions { justify-content: center; }
+.loading-state { padding: 48px 0; text-align: center; color: var(--muted); }
+.loading-state::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 10px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: loading .9s linear infinite;
+}
+@keyframes loading { to { transform: rotate(1turn); } }
+.inline-actions, .status-nav { flex-wrap: wrap; }
+.pager { justify-content: center; margin-top: 32px; gap: 18px; font-size: .9375rem; }
+.form-grid { display: grid; gap: 14px; }
+.form-grid label, .filters label { min-width: 0; font-size: .875rem; font-weight: 510; }
+.form-grid :is(input:not([type=checkbox]), select, textarea), .filters :is(input:not([type=checkbox]),select),
+:is(.profile, .access) :is(input:not([type=checkbox]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 5px;
+  min-height: 46px;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid var(--field-line);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 420;
+}
+.check { display: flex; align-items: center; gap: 8px; font-size: .9375rem; }
+input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; }
+.notice { padding: 16px; background: #edf8f3; color: var(--success); border-radius: var(--radius); display: grid; gap: 6px; }
+
+@media (min-width: 740px) and (max-width: 920px) {
+  .masthead { gap: 24px; min-height: 62px; font-size: .9375rem; }
+  .wordmark { font-size: 1.125rem; gap: 8px; }
+  .wordmark svg { width: 26px; }
+  .primary-nav { gap: 15px; }
+  .account-nav { gap: 16px; }
+}
+@media (max-width: 739px) {
+  .masthead { display: grid; grid-template-columns: 1fr auto; gap: 0; padding-top: 10px; }
+  .primary-nav { grid-row: 2; grid-column: 1 / -1; font-size: .9375rem; }
+  .account-nav { gap: 18px; font-size: .9375rem; }
+  .wordmark { font-size: 1.25rem; gap: 8px; }
+  .wordmark svg { width: 26px; height: 28px; }
+}
+@media (max-width: 640px) {
+  .public-main { padding-block: 22px 40px; }
+  .wordmark { font-size: 1.125rem; }
+  .account-nav .btn { padding: 7px 11px; min-height: 38px; font-size: .875rem; gap: 6px; }
+  .register-link { display: none; }
+  .primary-nav { font-size: .875rem; gap: 22px; }
+  .primary-nav:has(> :nth-child(4)) { justify-content: space-between; gap: 8px; }
+  .heading, .section-head h2 { font-size: 1.625rem; }
+  .section-head { margin-bottom: 16px; }
+  .section-head .text-link { font-size: .875rem; min-height: 40px; gap: 5px; }
+}
+@media (max-width: 445px) {
+  .primary-nav:has(> :nth-child(4)) .ai-link span { display: none; }
+  .primary-nav:has(> :nth-child(4)) .ai-link .short-name { display: inline; }
+}
+@media (max-width: 365px) {
+  .primary-nav:has(> :nth-child(4)) { font-size: .775rem; gap: 4px; }
+}

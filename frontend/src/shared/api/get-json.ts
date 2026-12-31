@@ -32,10 +32,17 @@ export async function getJson<Path extends JsonGetPath>(
   path: Path,
   origin = "",
   cookie?: string,
+  options?: { params?: Record<string, string>; query?: URLSearchParams },
 ): Promise<JsonResponses[Path]> {
   let response: Response;
   try {
-    response = await fetch(origin + path, {
+    const resource = path.replace(/\{(\w+)\}/g, (_, key) => {
+      const value = options?.params?.[key];
+      if (!value || !/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Invalid identifier");
+      return value;
+    });
+    const query = options?.query?.toString();
+    response = await fetch(origin + resource + (query ? "?" + query : ""), {
       headers: {
         Accept: "application/json, application/problem+json",
         ...(cookie ? { Cookie: cookie } : {}),

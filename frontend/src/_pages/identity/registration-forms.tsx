@@ -5,9 +5,10 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { registerClient, resendVerification, verifyEmail } from "@/shared/api/identity-client";
+import { useHydrated } from "@/shared/ui/use-hydrated";
 
 import {
-  emailSchema, guestCsrf, guestRequestError, passwordSchema, useEmailToken, useHydrated,
+  emailSchema, guestCsrf, guestRequestError, passwordSchema, useEmailToken,
 } from "./guest-forms";
 
 const consentVersion = "local-demo-v1";
@@ -54,17 +55,17 @@ export function RegistrationForm() {
         disabled={!hydrated || !form.formState.isReady || form.formState.isSubmitting}>
         <label className="grid gap-1">
           Email
-          <input className="rounded border p-2" autoComplete="username" inputMode="email"
+          <input autoComplete="username" inputMode="email"
             maxLength={1024} {...form.register("email")} />
         </label>
         <label className="grid gap-1">
           Пароль
-          <input className="rounded border p-2" type="password" autoComplete="new-password"
+          <input type="password" autoComplete="new-password"
             maxLength={512} aria-describedby="registration-password-help"
             {...form.register("password")} />
         </label>
         <p id="registration-password-help" className="text-sm">От 15 до 128 символов.</p>
-        <label className="flex items-start gap-2">
+        <label className="consent">
           <input className="mt-1" type="checkbox" {...form.register("consent")} />
           <span>
             Я согласен на обработку Email и данных аккаунта для регистрации,
@@ -73,7 +74,7 @@ export function RegistrationForm() {
           </span>
         </label>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-        <button className="rounded border px-4 py-2">Зарегистрироваться</button>
+        <button className="btn btn-primary">Зарегистрироваться</button>
       </fieldset>
       <noscript>Для регистрации нужен JavaScript.</noscript>
     </form>
@@ -109,11 +110,11 @@ export function ResendVerificationForm() {
         disabled={!hydrated || !form.formState.isReady || form.formState.isSubmitting}>
         <label className="grid gap-1">
           Email для повторной отправки
-          <input className="rounded border p-2" autoComplete="username" inputMode="email"
+          <input autoComplete="username" inputMode="email"
             maxLength={1024} {...form.register("email")} />
         </label>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-        <button className="rounded border px-4 py-2">Запросить новое письмо</button>
+        <button className="btn btn-light">Запросить новое письмо</button>
       </fieldset>
     </form>
   );
@@ -145,7 +146,7 @@ export function VerifyEmailForm() {
     return (
       <div className="grid gap-4">
         <p role="status">Email подтверждён.</p>
-        <Link className="underline" href="/login">Войти</Link>
+        <Link className="text-link" href="/login">Войти</Link>
       </div>
     );
   }
@@ -158,15 +159,15 @@ export function VerifyEmailForm() {
           disabled={!hydrated || !hasToken || !form.formState.isReady || form.formState.isSubmitting}>
           <label className="grid gap-1">
             Пароль, заданный при регистрации
-            <input className="rounded border p-2" type="password" autoComplete="current-password"
+            <input type="password" autoComplete="current-password"
               maxLength={512} {...form.register("password")} />
           </label>
           {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-          <button className="rounded border px-4 py-2">Подтвердить Email</button>
+          <button className="btn btn-primary">Подтвердить Email</button>
         </fieldset>
         <noscript>Для подтверждения нужен JavaScript.</noscript>
       </form>
-      <Link className="underline" href="/register#resend">Запросить новое письмо</Link>
+      <Link className="text-link" href="/register#resend">Запросить новое письмо</Link>
     </>
   );
 }

@@ -74,7 +74,7 @@ test("a Client can register, confirm through Mailpit, and sign in", async ({ pag
   await expect(page.getByRole("status")).toHaveText("Email подтверждён.");
   expect((await page.request.get("/api/v1/auth/me")).status()).toBe(401);
 
-  await page.getByRole("link", { name: "Войти" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Войти" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Пароль", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Войти", exact: true }).click();
@@ -135,7 +135,7 @@ test("Mailpit recovery changes the password and revokes the existing session", a
   expect((await request.get(auth + "/me")).status()).toBe(401);
   expect((await page.request.get(auth + "/me")).status()).toBe(401);
 
-  await page.getByRole("link", { name: "Войти" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Войти" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Пароль", { exact: true }).fill(oldPassword);
   await page.getByRole("button", { name: "Войти", exact: true }).click();

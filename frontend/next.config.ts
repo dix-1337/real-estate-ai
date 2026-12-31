@@ -25,7 +25,8 @@ const nextConfig: NextConfig = {
     ];
     return [
       "/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/confirm-email",
-      "/account/profile", "/agent/profile", "/admin/profile",
+      "/account/:path*", "/agent/profile", "/admin/:path*", "/assistant", "/catalog",
+      "/properties/:path*", "/",
     ].map((source) => ({
       source,
       headers: privateHeaders,

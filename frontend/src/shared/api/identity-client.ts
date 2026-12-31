@@ -22,7 +22,7 @@ export class IdentityRequestError extends Error {
   }
 }
 
-async function submit(path: string, body: object, csrf?: string, method = "POST") {
+export async function submit(path: string, body: object, csrf?: string, method = "POST") {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (csrf) headers.set("X-CSRF-Token", csrf);
   const response = await fetch(path, {
@@ -32,6 +32,7 @@ async function submit(path: string, body: object, csrf?: string, method = "POST"
     cache: "no-store",
     credentials: "same-origin",
     redirect: "error",
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined);

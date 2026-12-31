@@ -1,11 +1,13 @@
+import { AccessPage } from "@/_pages/identity/access-page";
 import { ConfirmEmailForm } from "@/_pages/identity/profile-forms";
+
+export const metadata = { title: "Подтверждение нового Email · Real Estate AI" };
 
 export default function ConfirmEmailPage() {
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-8">
-      <h1 className="text-2xl font-semibold">Подтверждение нового Email</h1>
+    <AccessPage title="Подтверждение нового Email">
       <p>Войдите в аккаунт, из которого запросили смену Email, и подтвердите новый адрес.</p>
       <ConfirmEmailForm />
-    </main>
+    </AccessPage>
   );
 }

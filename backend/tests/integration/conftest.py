@@ -1,20 +1,60 @@
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
+from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
 from real_estate_ai.config import Settings
 from real_estate_ai.modules.identity import markers, profile, recovery, registration
+from real_estate_ai.modules.identity.security import encode_token
+from real_estate_ai.modules.identity.services import create_session
 
 DB_IMAGE = "real-estate-ai-postgres:17.12"
 TEST_DATABASE = "real_estate_test"
 TEST_PASSWORD = "test-only:@%"
+
+
+@pytest.fixture
+def business_client():
+    @asynccontextmanager
+    async def open_session(app, role=None):
+        async with app.state.db_sessions.begin() as db:
+            account = None
+            if role:
+                account = (
+                    (
+                        await db.execute(
+                            text("""
+                    INSERT INTO accounts (id, email, password_hash, role, status, email_verified_at)
+                    VALUES (:id, :email, 'test-fixture', :role, 'active', now())
+                    RETURNING *
+                """),
+                            {"id": uuid4(), "email": f"{uuid4()}@example.com", "role": role},
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+            result = await create_session(db, account)
+        origin = app.state.settings.identity_origin
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url=origin + "/api/v1/",
+            cookies={"rea_session" if role else "rea_guest": result.token},
+            headers={"Origin": origin, "X-CSRF-Token": encode_token(result.session.csrf)},
+        ) as client:
+            yield client
+
+    return open_session
 
 
 @pytest.fixture

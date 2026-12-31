@@ -77,6 +77,8 @@ class Registration:
         await self.identity.rate.consume(Bucket("register.peer", peer, 5, 3600))
         async with self.sessions.begin() as db:
             guest = await require_guest(db, cookies, csrf)
+            if consent_version != CONSENT_VERSION:
+                raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR")
             reservation = await one(
                 db,
                 """
@@ -89,8 +91,6 @@ class Registration:
                 email=email,
                 consent=consent_version,
             )
-        if consent_version != CONSENT_VERSION:
-            raise IdentityError(HTTPStatus.UNPROCESSABLE_CONTENT, "VALIDATION_ERROR")
         try:
             password = new_password(password)
         except ValueError as error:

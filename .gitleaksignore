@@ -1,0 +1,2 @@
+# Bootstrap call arguments (password_hash, operator_consent=True), no credential literal.
+112e1287a36385b8bbb09a7184f598b3ed0c7a2f:backend/src/real_estate_ai/modules/identity/cli.py:generic-api-key:112

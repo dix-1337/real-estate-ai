@@ -1,15 +1,18 @@
 # Real Estate AI
 
-Real Estate AI is a local-first real estate agency application. The planned MVP
-includes a public property catalog, client accounts, request management, and an
-AI assistant that answers using the catalog and verified knowledge sources.
+Real Estate AI is a local-first prototype for a real estate agency in Minsk.
+The Russian interface connects a property catalog, client accounts, viewing
+requests, a small admin console and a chat assistant to the same PostgreSQL database.
+All offers, illustrations and agency policies are for demonstration only.
 
 ## Development status
 
 FastAPI, Next.js, PostgreSQL with PostGIS and pgvector, SeaweedFS, a Procrastinate
-worker, and Mailpit run locally in Docker Compose. The frontend serves a
-Russian-language starter page while the catalog is under development.
+worker and Mailpit run locally in Docker Compose. The default chat uses a rule-based
+Russian planner, LangGraph and real local retrieval. The demo needs no LLM key
+or paid service. The optional real mode supports GPT-6 Luna through AnyModel.
 
+- [Prototype scope and verification](PROTOTYPE.md) tracks the local prototype separately.
 - [Product specification](PROJECT.md) describes requirements and business rules.
 - [Architecture](ARCHITECTURE.md) records technical decisions and system boundaries.
 - [Roadmap](ROADMAP.md) tracks tasks, dependencies, and acceptance criteria.
@@ -18,15 +21,37 @@ Russian-language starter page while the catalog is under development.
 
 ## Run locally
 
-With Docker Compose available, run from the repository root:
+Use Docker Desktop with Linux containers or Docker Engine with Compose v2.
+From the repository root, start a separate local project. These PowerShell
+settings keep the demo apart from development and avoid a host PostgreSQL on
+port 5432. Repeat the three settings in each new terminal, or put the equivalent
+values in a local ignored `.env`. In Bash use `export NAME=value`.
 
-```sh
-docker compose up --build --wait
+```powershell
+$env:COMPOSE_PROJECT_NAME = "rea-prototype"
+$env:REA_DB_NAME = "real_estate_prototype"
+$env:REA_DB_PORT = "55462"
+docker compose up --build --wait --wait-timeout 180
+docker compose exec -T backend /app/.venv/bin/python -m real_estate_ai.demo
 ```
 
+The first import needs internet access to download about 135 MB of
+[quantized multilingual E5 small](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78).
+The importer checks pinned hashes and caches the tokenizer and ONNX model
+in the `model-weights` volume. CPU inference needs no GPU. Re-run the import
+after an interrupted download. To refresh an older demo, rebuild both the backend
+and frontend and rerun the same import. It replaces only the original photo sets
+on untouched seeded listings. Operator edits and publication states are preserved.
+On an empty database expect 200 synthetic listings, 188 active offers, 64 generated
+[shared illustrations](backend/src/real_estate_ai/modules/properties/photos/README.md)
+in use, nine legacy files retained in private S3 and 30 knowledge entries.
+The import creates no user accounts.
+
+Open [Real Estate AI](http://127.0.0.1:3000/) using the exact address shown.
+The browser origin must match the CSRF configuration. Use synthetic data only.
+
 Compose runs the application and queue migrations after PostgreSQL starts,
-then starts the backend, worker, and frontend. Open the
-[frontend](http://127.0.0.1:3000/) or check
+then starts the backend, worker, and frontend. Check
 [`/api/v1/health/ready`](http://127.0.0.1:3000/api/v1/health/ready) on
 the same origin. Next.js proxies `/api/v1/*` to FastAPI. Server rendering
 queries FastAPI on the internal Compose network. Readiness tracks the
@@ -39,19 +64,99 @@ retain the database and object storage volumes. Inspect local test emails in
 [Mailpit](http://127.0.0.1:8025/). See the [local deployment guide](docs/DEPLOYMENT.md)
 for queue operations and S3 backup and restore.
 
-To create the first local Admin, run the interactive command after migrations
-and then sign in at [the login page](http://127.0.0.1:3000/login).
+### Walk through the prototype
+
+1. [Register a client](http://127.0.0.1:3000/register) with a made-up address
+   under `example.com` and a unique passphrase of 15 to 128 characters.
+   Open the verification link in [Mailpit](http://127.0.0.1:8025/), enter
+   the registration password and [sign in](http://127.0.0.1:3000/login).
+2. In [Каталог](http://127.0.0.1:3000/catalog) choose аренда, a flat,
+   Центральный район and an upper price of 1450 BYN. Open the listing, view
+   the photos, save it with the heart and submit a viewing request. Check
+   [Избранное](http://127.0.0.1:3000/account/favorites) and
+   [Заявки](http://127.0.0.1:3000/account/requests). Rent is monthly.
+3. Open [AI-консультант](http://127.0.0.1:3000/assistant) or use
+   **Спросить об объекте** on a property. Try the questions below. Reload,
+   choose a saved conversation to continue it or use **Удалить диалог**.
+   Guests can use one temporary thread. A client account keeps private history.
+4. Create the first local Admin in the same Compose project with the interactive
+   command below. Use another synthetic address and a private passphrase.
+   In another browser profile, sign in and open [Управление](http://127.0.0.1:3000/admin)
+   to create a draft, choose demo photos, publish, edit or withdraw it. Open
+   [Заявки](http://127.0.0.1:3000/admin/requests) to process a request.
+   Reload the client's list to see the new status. A request does not book a time.
 
 ```sh
-docker compose run --rm backend /app/.venv/bin/python -m real_estate_ai.modules.identity.cli
+docker compose exec backend /app/.venv/bin/python -m real_estate_ai.modules.identity.cli
 ```
 
 See the [Identity deployment notes](docs/DEPLOYMENT.md#identity) for the exact
 origin, cookie mode, and security ledger settings.
 
-Open [client registration](http://127.0.0.1:3000/register) using a synthetic
-email address. Open the verification link in Mailpit and enter the password
-from registration. Sign in after verification.
+| Try in chat | Expected behavior |
+| --- | --- |
+| Снять квартиру в Минске до 1800 BYN | Up to five active cards from PostgreSQL with links |
+| Две комнаты, до 1450 | Narrow the earlier search |
+| Подробнее о первом | Read current listing details, including unknown fields |
+| Расскажи о Первомайском районе | A district excerpt with a dated source link |
+| Как записаться на просмотр? | The demo agency procedure and a source |
+| Какая комиссия агентства? | No claim when evidence is missing |
+| Снять квартиру до 1 рубля | An empty result without relaxing the limit |
+
+### Assistant modes
+
+Use the backend variables in [`.env.example`](.env.example). Keep overrides
+and credentials in an ignored `.env` or the local environment. Never pass a
+key to the browser or a build argument. Recreate the backend after changes
+with `docker compose up -d --wait backend`.
+
+- `REA_AI_MODE=demo` is the default. The deterministic planner understands
+  common Russian search phrases. Start a new conversation
+  to reset filters. Local E5 embeddings (384 dimensions), pgvector and Russian
+  full-text search retrieve published entries covering nine districts and
+  21 demo agency topics. Expand **Источник** to inspect the evidence.
+- `REA_AI_MODE=real` requires an approved HTTPS Chat Completions base URL
+  including its API prefix in `REA_LLM_BASE_URL`, `REA_LLM_MODEL`, `REA_LLM_KEY`
+  and a positive `REA_AI_DAILY_TOKENS`. Use only a provider and budget
+  you authorize. Its model must support streamed required tool calls with
+  parallel calls disabled and usage reporting. The question, active filters,
+  selected public listing fields or a published passage can leave the machine.
+  The gateway makes at most two calls per question. There is no automatic
+  paid retry or fallback to demo.
+- `REA_AI_MODE=off` disables new questions. Listings and requests still work.
+
+For [AnyModel](https://anymodel.org/ru/faq), set `REA_LLM_KEY` privately in
+the ignored root `.env` and use the following settings. Check the
+[provider's current rates](https://anymodel.org/ru/pricing) before enabling real mode.
+
+```dotenv
+REA_AI_MODE=real
+REA_LLM_BASE_URL=https://anymodel.org/v1
+REA_LLM_MODEL=cx/gpt-6-luna
+REA_AI_DAILY_TOKENS=200000
+```
+
+The chat shows **Внешняя модель** when configured. To switch back, set
+`REA_AI_MODE=demo` and recreate the backend.
+
+In real mode, the first model call selects a read-only tool. After SQL search
+or retrieval, the model writes a short reply with references to listing
+fields or published sentences. The backend checks the references and wording,
+inserts the verified values, and supplies the cards and source links. If it
+cannot validate the draft, it shows verified catalog data or explains the gap.
+This keeps numeric values, amenities and source claims under server control.
+
+The browser receives progress, then verified text fragments and a saved
+result over POST + SSE. After a disconnect, **Обновить диалог**
+reads the saved state without resubmitting the question. Interrupting a stream
+may still incur provider charges. The rolling 24-hour limits are 8 questions
+per guest session, 40 per client and 20 per staff account. A real request
+reserves one token against the backend's shared 24-hour allowance. Completed
+requests are charged at reported usage. Failed or unmetered requests count for
+at least 32,768 tokens. In-flight requests can exceed the remaining allowance.
+Set spending limits at the provider as well.
+
+### Hybrid development
 
 For hybrid development, start the data services with
 `docker compose up -d --build --wait postgres object-storage mailpit`, then run these PowerShell
@@ -138,9 +243,10 @@ uv run --locked pytest
 
 ## Contribution and local configuration
 
-The private GitHub repository uses GitHub Flow. After the initial bootstrap on
-`main`, use one short-lived branch per roadmap task and write Conventional
-Commits. The project owner authorizes pushes and pull requests and accepts
+The repository uses GitHub Flow. The local Prototype First workflow allows
+multiple functional blocks on one branch with a commit per block.
+Outside the prototype, use one short-lived branch per roadmap task and write
+Conventional Commits. The project owner authorizes pushes and pull requests and accepts
 changes before merging. The Foundation check runs on pull requests to
 `main`. See the [testing guide](docs/TESTING.md) for the CI and review policy.
 

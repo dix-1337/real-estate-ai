@@ -29,8 +29,30 @@
   security marker for completed resets.
 - Self-service profiles, password changes, and confirmed email changes with
   security notices and session revocation.
+- Local prototype with a Russian home page, filterable Minsk catalog, private
+  property images, client favorites, viewing requests and admin workflows.
+- Repeatable demo import of 200 offers and 30 knowledge entries, local CPU
+  embeddings, pgvector and Russian full-text retrieval with citations.
+- LangGraph chat with constrained tools, an optional Chat Completions gateway,
+  a clearly labeled deterministic mode, SSE, private history and usage limits.
+- GPT-6 Luna support for streamed tool calls through AnyModel in real mode.
 
 ### Changed
 
+- The demo catalog now uses 64 generated Minsk housing illustrations with
+  repeatable, property-specific galleries and fewer neighboring duplicate covers.
+- Real-mode chat now composes and verifies contextual replies from catalog
+  results and published evidence within the existing two-call limit.
+- Added a scoped Prototype First workflow and separate progress checklist.
+  Production task acceptance and release gates remain separate.
 - Documented coordinated PostgreSQL and S3 backup and restore for the local
   Compose stack.
+
+### Fixed
+
+- Preserve catalog filters, pending edits and conversation drafts during navigation
+  and transient failures. Recheck the assistant mode before submitting a question.
+- Validate listing and action payloads, restore guest actions after session expiry,
+  and keep photo previews from exhausting the administrator's save quota.
+- Respect explicit search limits and numbered follow-ups in chat, keep history
+  ordered after clock adjustments and settle interrupted usage before admission.

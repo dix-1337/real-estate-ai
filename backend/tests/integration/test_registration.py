@@ -59,6 +59,20 @@ async def deliver(sessions, settings, job):
     await verification_mail.deliver(sessions, settings, job, UUID(job.task_kwargs["operation_id"]))
 
 
+def test_invalid_consent_version_is_rejected_before_sql(registration_settings):
+    async def exercise():
+        app = create_app(registration_settings)
+        async with app.router.lifespan_context(app), client(app) as http:
+            invalid = BODY | {"consent_version": registration.CONSENT_VERSION + "\0"}
+            reply = await post(http, "/register", await guest(http), invalid)
+            assert reply.status_code == 422 and reply.json()["code"] == "VALIDATION_ERROR"
+            async with app.state.db_sessions() as db:
+                assert (await one(db, "SELECT count(*) AS n FROM accounts")).n == 0
+                assert (await one(db, "SELECT count(*) AS n FROM procrastinate_jobs")).n == 0
+
+    run(exercise())
+
+
 def test_registration_resend_activation_and_rate_limits(registration_settings, monkeypatch):
     sent = []
 

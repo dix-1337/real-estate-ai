@@ -10,14 +10,13 @@ import {
   bootstrap, changeEmail, changePassword, confirmEmail, IdentityRequestError, updateProfile,
 } from "@/shared/api/identity-client";
 import type { components } from "@/shared/api/schema";
+import { useHydrated } from "@/shared/ui/use-hydrated";
 
-import { emailSchema, guestRequestError, passwordSchema, useEmailToken, useHydrated } from "./guest-forms";
+import { emailSchema, guestRequestError, passwordSchema, useEmailToken } from "./guest-forms";
 import { LogoutButton } from "./logout-button";
 import { changeSession, useSessionNavigation } from "./session-navigation";
 
 type AccountProfile = components["schemas"]["AccountProfile"];
-const inputClass = "rounded border p-2";
-const buttonClass = "rounded border px-4 py-2";
 const invalidLink = "Ссылка недействительна для этой сессии. Проверьте аккаунт и письмо.";
 
 function useProfileMutation(accountId?: string, pendingOnly = false) {
@@ -118,21 +117,21 @@ export function ProfileEditor({ profile }: { profile: AccountProfile }) {
         <legend className="mb-2 font-semibold">Личные данные</legend>
         <label className="grid gap-1">
           Имя
-          <input className={inputClass} autoComplete="given-name" {...form.register("first_name")} />
+          <input autoComplete="given-name" {...form.register("first_name")} />
         </label>
         <label className="grid gap-1">
           Фамилия
-          <input className={inputClass} autoComplete="family-name" {...form.register("last_name")} />
+          <input autoComplete="family-name" {...form.register("last_name")} />
         </label>
         <label className="grid gap-1">
           Телефон
-          <input className={inputClass} type="tel" autoComplete="tel"
+          <input type="tel" autoComplete="tel"
             aria-describedby="profile-phone-help" {...form.register("phone")} />
         </label>
         <p id="profile-phone-help" className="text-sm">Международный формат, например +375291234567.</p>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
         {saved && <p role="status">Изменения сохранены.</p>}
-        <button className={buttonClass} disabled={!isDirty}>
+        <button className="btn btn-primary" disabled={!isDirty}>
           {isSubmitting ? "Сохранение…" : "Сохранить профиль"}
         </button>
       </fieldset>
@@ -166,19 +165,19 @@ export function ChangePasswordForm({ accountId }: { accountId?: string }) {
         <legend className="mb-2 font-semibold">Изменение пароля</legend>
         <label className="grid gap-1">
           Текущий пароль
-          <input className={inputClass} type="password" autoComplete="current-password"
+          <input type="password" autoComplete="current-password"
             maxLength={512} {...form.register("current_password")} />
         </label>
         <label className="grid gap-1">
           Новый пароль
-          <input className={inputClass} type="password" autoComplete="new-password"
+          <input type="password" autoComplete="new-password"
             maxLength={512} aria-describedby="profile-password-help" {...form.register("new_password")} />
         </label>
         <p id="profile-password-help" className="text-sm">
           От 15 до 128 символов. После смены пароля войдите заново.
         </p>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-        <button className={buttonClass}>
+        <button className="btn btn-primary">
           {form.formState.isSubmitting ? "Сохранение…" : "Изменить пароль"}
         </button>
       </fieldset>
@@ -199,7 +198,7 @@ export function PendingProfileActions() {
 
   if (!pending) return null;
   return (
-    <section className="grid gap-3" aria-labelledby="pending-profile-change">
+    <section className="pending-change stack" aria-labelledby="pending-profile-change">
       <h2 id="pending-profile-change" className="font-semibold">Незавершённое изменение аккаунта</h2>
       <p>Для смены пароля повторно введите текущий и тот же новый пароль.</p>
       <ChangePasswordForm />
@@ -238,17 +237,17 @@ export function ChangeEmailForm({ accountId }: { accountId: string }) {
         <legend className="mb-2 font-semibold">Изменение Email</legend>
         <label className="grid gap-1">
           Новый Email
-          <input className={inputClass} type="email" autoComplete="email" maxLength={1024}
+          <input type="email" autoComplete="email" maxLength={1024}
             {...form.register("new_email")} />
         </label>
         <label className="grid gap-1">
           Текущий пароль
-          <input className={inputClass} type="password" autoComplete="current-password"
+          <input type="password" autoComplete="current-password"
             maxLength={512} {...form.register("current_password")} />
         </label>
         {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
         {accepted && <p role="status">Откройте письмо на новом адресе. До подтверждения действует прежний Email.</p>}
-        <button className={buttonClass}>
+        <button className="btn btn-primary">
           {form.formState.isSubmitting ? "Отправка…" : "Запросить смену Email"}
         </button>
       </fieldset>
@@ -282,12 +281,12 @@ export function ConfirmEmailForm() {
         <fieldset className="grid gap-3"
           disabled={!hydrated || !hasToken || form.formState.isSubmitting}>
           {form.formState.errors.root && <p role="alert">{form.formState.errors.root.message}</p>}
-          <button className={buttonClass}>
+          <button className="btn btn-primary">
             {form.formState.isSubmitting ? "Подтверждение…" : "Подтвердить новый Email"}
           </button>
         </fieldset>
       </form>
-      <Link className="underline" href="/login">Войти</Link>
+      <Link className="text-link" href="/login">Войти</Link>
     </>
   );
 }

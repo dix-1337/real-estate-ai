@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T23:21:52Z",
+  "title": "Design System: Real Estate AI",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Кобальт",
+        "canonical": "#1035c9",
+        "tonalRamp": [
+          "oklch(15% 0.045 265.04)",
+          "oklch(26% 0.099 265.04)",
+          "oklch(38% 0.1584 265.04)",
+          "oklch(49% 0.18 265.04)",
+          "oklch(61% 0.171 265.04)",
+          "oklch(72% 0.1296 265.04)",
+          "oklch(84% 0.0792 265.04)",
+          "oklch(95% 0.0306 265.04)"
+        ]
+      },
+      "active": {
+        "role": "primary",
+        "displayName": "Глубокий кобальт",
+        "canonical": "#09299e",
+        "tonalRamp": [
+          "oklch(15% 0.045 264.78)",
+          "oklch(26% 0.099 264.78)",
+          "oklch(38% 0.1584 264.78)",
+          "oklch(49% 0.18 264.78)",
+          "oklch(61% 0.171 264.78)",
+          "oklch(72% 0.1296 264.78)",
+          "oklch(84% 0.0792 264.78)",
+          "oklch(95% 0.0306 264.78)"
+        ]
+      },
+      "city": {
+        "role": "primary",
+        "displayName": "Синий курсив",
+        "canonical": "#092ab9",
+        "tonalRamp": [
+          "oklch(15% 0.045 264.86)",
+          "oklch(26% 0.099 264.86)",
+          "oklch(38% 0.1584 264.86)",
+          "oklch(49% 0.18 264.86)",
+          "oklch(61% 0.171 264.86)",
+          "oklch(72% 0.1296 264.86)",
+          "oklch(84% 0.0792 264.86)",
+          "oklch(95% 0.0306 264.86)"
+        ]
+      },
+      "tint": {
+        "role": "primary",
+        "displayName": "Голубая подложка",
+        "canonical": "#edf2ff",
+        "tonalRamp": [
+          "oklch(15% 0.0046 269.09)",
+          "oklch(26% 0.01 269.09)",
+          "oklch(38% 0.016 269.09)",
+          "oklch(49% 0.0182 269.09)",
+          "oklch(61% 0.0173 269.09)",
+          "oklch(72% 0.0131 269.09)",
+          "oklch(84% 0.008 269.09)",
+          "oklch(95% 0.0031 269.09)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Чернила",
+        "canonical": "#101523",
+        "tonalRamp": [
+          "oklch(15% 0.0073 268.61)",
+          "oklch(26% 0.0161 268.61)",
+          "oklch(38% 0.0258 268.61)",
+          "oklch(49% 0.0294 268.61)",
+          "oklch(61% 0.0279 268.61)",
+          "oklch(72% 0.0211 268.61)",
+          "oklch(84% 0.0129 268.61)",
+          "oklch(95% 0.005 268.61)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Серо-синий текст",
+        "canonical": "#525d73",
+        "tonalRamp": [
+          "oklch(15% 0.0096 264.12)",
+          "oklch(26% 0.021 264.12)",
+          "oklch(38% 0.0336 264.12)",
+          "oklch(49% 0.0382 264.12)",
+          "oklch(61% 0.0363 264.12)",
+          "oklch(72% 0.0275 264.12)",
+          "oklch(84% 0.0168 264.12)",
+          "oklch(95% 0.0065 264.12)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Бумага",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Светлый фон",
+        "canonical": "#f5f7fb",
+        "tonalRamp": [
+          "oklch(15% 0.0014 264.53)",
+          "oklch(26% 0.0032 264.53)",
+          "oklch(38% 0.0051 264.53)",
+          "oklch(49% 0.0057 264.53)",
+          "oklch(61% 0.0055 264.53)",
+          "oklch(72% 0.0041 264.53)",
+          "oklch(84% 0.0025 264.53)",
+          "oklch(95% 0.001 264.53)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Разделитель",
+        "canonical": "#dce1ea",
+        "tonalRamp": [
+          "oklch(15% 0.0033 262.38)",
+          "oklch(26% 0.0074 262.38)",
+          "oklch(38% 0.0118 262.38)",
+          "oklch(49% 0.0134 262.38)",
+          "oklch(61% 0.0127 262.38)",
+          "oklch(72% 0.0096 262.38)",
+          "oklch(84% 0.0059 262.38)",
+          "oklch(95% 0.0023 262.38)"
+        ]
+      },
+      "field-line": {
+        "role": "neutral",
+        "displayName": "Граница поля",
+        "canonical": "#818ca0",
+        "tonalRamp": [
+          "oklch(15% 0.0082 262.46)",
+          "oklch(26% 0.018 262.46)",
+          "oklch(38% 0.0287 262.46)",
+          "oklch(49% 0.0327 262.46)",
+          "oklch(61% 0.031 262.46)",
+          "oklch(72% 0.0235 262.46)",
+          "oklch(84% 0.0144 262.46)",
+          "oklch(95% 0.0056 262.46)"
+        ]
+      },
+      "success": {
+        "role": "success",
+        "displayName": "Зелёный",
+        "canonical": "#126044",
+        "tonalRamp": [
+          "oklch(15% 0.0216 163.55)",
+          "oklch(26% 0.0475 163.55)",
+          "oklch(38% 0.076 163.55)",
+          "oklch(49% 0.0863 163.55)",
+          "oklch(61% 0.082 163.55)",
+          "oklch(72% 0.0622 163.55)",
+          "oklch(84% 0.038 163.55)",
+          "oklch(95% 0.0147 163.55)"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Красный",
+        "canonical": "#ac2434",
+        "tonalRamp": [
+          "oklch(15% 0.0427 20.53)",
+          "oklch(26% 0.0939 20.53)",
+          "oklch(38% 0.1503 20.53)",
+          "oklch(49% 0.1708 20.53)",
+          "oklch(61% 0.1623 20.53)",
+          "oklch(72% 0.123 20.53)",
+          "oklch(84% 0.0752 20.53)",
+          "oklch(95% 0.029 20.53)"
+        ]
+      },
+      "draft": {
+        "role": "warning",
+        "displayName": "Охра",
+        "canonical": "#885006",
+        "tonalRamp": [
+          "oklch(15% 0.0268 64.42)",
+          "oklch(26% 0.0589 64.42)",
+          "oklch(38% 0.0942 64.42)",
+          "oklch(49% 0.107 64.42)",
+          "oklch(61% 0.1017 64.42)",
+          "oklch(72% 0.077 64.42)",
+          "oklch(84% 0.0471 64.42)",
+          "oklch(95% 0.0182 64.42)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Заголовок обложки",
+        "purpose": "Две строки поверх панорамы."
+      },
+      "city": {
+        "displayName": "Название города",
+        "purpose": "Кириллический курсив в заголовке обложки."
+      },
+      "headline": {
+        "displayName": "Заголовок раздела",
+        "purpose": "Заголовки страниц и секций."
+      },
+      "price": {
+        "displayName": "Цена объекта",
+        "purpose": "Стоимость на странице объявления."
+      },
+      "listing": {
+        "displayName": "Карточка",
+        "purpose": "Тип жилья и стоимость."
+      },
+      "body": {
+        "displayName": "Основной текст",
+        "purpose": "Текст интерфейса на белом фоне."
+      },
+      "label": {
+        "displayName": "Подпись",
+        "purpose": "Подписи полей фильтров."
+      },
+      "input": {
+        "displayName": "Значение поля",
+        "purpose": "Ввод текста и выбор в формах."
+      },
+      "button": {
+        "displayName": "Кнопка",
+        "purpose": "Действия в основных формах."
+      }
+    },
+    "shadows": [
+      {
+        "name": "quick-search",
+        "value": "0 6px 24px #17203e1f",
+        "purpose": "Форма быстрого поиска поверх панорамы при ширине экрана больше 800 px."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Изменение масштаба снимка и поворот шевронов."
+      },
+      {
+        "name": "color",
+        "value": "160ms",
+        "purpose": "Фон, текст и границы."
+      },
+      {
+        "name": "arrow",
+        "value": "240ms",
+        "purpose": "Стрелки и поворот шевронов."
+      },
+      {
+        "name": "cover",
+        "value": "480ms",
+        "purpose": "Увеличение снимка при наведении."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Сокращённые переходы и анимации по настройкам пользователя."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "management-actions",
+        "value": "1160px"
+      },
+      {
+        "name": "listing-grid",
+        "value": "1050px"
+      },
+      {
+        "name": "catalog-filters",
+        "value": "940px"
+      },
+      {
+        "name": "detail-layout",
+        "value": "860px"
+      },
+      {
+        "name": "quick-search-chat-profile",
+        "value": "800px"
+      },
+      {
+        "name": "masthead",
+        "value": "739px"
+      },
+      {
+        "name": "listing-column",
+        "value": "660px"
+      },
+      {
+        "name": "editor",
+        "value": "640px"
+      },
+      {
+        "name": "hero-heading",
+        "value": "540px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Основная кнопка",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Запуск поиска в каталоге.",
+      "html": "<button type=\"button\" class=\"ds-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6\"/></svg>Найти жильё</button>",
+      "css": ".ds-primary{box-sizing:border-box;font-family:Onest,Arial,sans-serif;cursor:pointer;transition:background-color .16s,color .16s,border-color .16s}.ds-primary:active:not(:disabled){transform:translateY(1px)}.ds-primary:focus-visible{outline:3px solid var(--ink,#101523);outline-offset:3px}.ds-primary:disabled{opacity:.58;cursor:not-allowed}@media (prefers-reduced-motion:reduce){.ds-primary{transition:none}}.ds-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;font-size:1rem;font-weight:580;line-height:1.35;background:var(--primary,#1035c9);color:white;border:0;border-radius:var(--radius,8px)}.ds-primary:hover:not(:disabled){background:var(--active,#09299e);color:white;border-color:var(--primary,#1035c9)}"
+    },
+    {
+      "name": "Контурная кнопка",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "Доступ к редактированию объекта.",
+      "html": "<button type=\"button\" class=\"ds-light\">Изменить</button>",
+      "css": ".ds-light{box-sizing:border-box;font-family:Onest,Arial,sans-serif;cursor:pointer;transition:background-color .16s,color .16s,border-color .16s}.ds-light:active:not(:disabled){transform:translateY(1px)}.ds-light:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}.ds-light:disabled{opacity:.58;cursor:not-allowed}@media (prefers-reduced-motion:reduce){.ds-light{transition:none}}.ds-light{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;font-size:1rem;font-weight:580;line-height:1.35;background:white;color:var(--ink,#101523);border:1px solid var(--field-line,#818ca0);border-radius:var(--radius,8px)}.ds-light:hover:not(:disabled){background:var(--tint,#edf2ff);color:var(--active,#09299e);border-color:var(--primary,#1035c9)}"
+    },
+    {
+      "name": "Кнопка вопроса",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "Переход к консультанту из объявления.",
+      "html": "<button type=\"button\" class=\"ds-soft\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 18H3V5h18v13H11l-6 4zM7 10h10M7 13h6\"/></svg>Спросить об объекте</button>",
+      "css": ".ds-soft{box-sizing:border-box;font-family:Onest,Arial,sans-serif;cursor:pointer;transition:background-color .16s,color .16s,border-color .16s}.ds-soft:active:not(:disabled){transform:translateY(1px)}.ds-soft:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}.ds-soft:disabled{opacity:.58;cursor:not-allowed}@media (prefers-reduced-motion:reduce){.ds-soft{transition:none}}.ds-soft{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;font-size:1rem;font-weight:580;line-height:1.35;background:var(--tint,#edf2ff);color:var(--primary,#1035c9);border:0;border-radius:var(--radius,8px)}.ds-soft:hover:not(:disabled){background:var(--tint,#edf2ff);color:var(--active,#09299e);border-color:var(--primary,#1035c9)}"
+    },
+    {
+      "name": "Поле ввода",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Подпись и верхняя граница бюджета в каталоге.",
+      "html": "<label class=\"ds-label\">Цена до, BYN<input class=\"ds-field\" placeholder=\"Любая цена\" type=\"number\" inputmode=\"numeric\" min=\"1\"></label>",
+      "css": ".ds-label{display:block;max-width:22rem;font-family:Onest,Arial,sans-serif;font-weight:510;font-size:.875rem;line-height:1.5;color:var(--ink,#101523)}.ds-field{font-family:Onest,Arial,sans-serif;display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:46px;border:1px solid var(--field-line,#818ca0);background:white;color:var(--ink,#101523);font-size:1rem;font-weight:420;line-height:1.5;padding:10px 12px;border-radius:var(--radius,8px);caret-color:var(--primary,#1035c9)}.ds-field::placeholder{color:#647086;opacity:1}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}.ds-field[aria-invalid=true]{border-color:var(--danger,#ac2434)}.ds-field:disabled{opacity:.58;cursor:not-allowed}"
+    },
+    {
+      "name": "Основное меню",
+      "kind": "nav",
+      "refersTo": "primary-nav",
+      "description": "Контекст текущей страницы в шапке.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Основное меню\"><a href=\"#catalog\" aria-current=\"page\">Каталог</a><a href=\"#assistant\">AI-консультант</a></nav>",
+      "css": ".ds-nav{font-family:Onest,Arial,sans-serif;display:flex;align-items:center;gap:clamp(20px,2.5vw,40px);flex-wrap:wrap;font-weight:520;background:white;color:var(--ink,#101523)}.ds-nav a{text-decoration:none;color:inherit;padding-block:11px}.ds-nav a:hover,.ds-nav a:active,.ds-nav [aria-current]{color:var(--primary,#1035c9)}.ds-nav [aria-current]{text-decoration:underline 2px;text-underline-offset:.45em}.ds-nav a:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}"
+    },
+    {
+      "name": "Объявление без фотографии",
+      "kind": "card",
+      "refersTo": "listing-cover",
+      "description": "Демонстрационная карточка в состоянии «Фото недоступно».",
+      "html": "<article class=\"ds-card\"><a href=\"#property\"><div class=\"ds-photo\"><svg width=\"32\" height=\"32\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21V10L12 3l9 7v11h-6v-8H9v8z\"/></svg>Фото недоступно</div><div class=\"ds-meta\"><h2>Квартира <span>· Аренда</span></h2><strong>1 450 BYN/мес.</strong></div><p>ул. Тихая, 1 · Центральный район</p></a></article>",
+      "css": ".ds-card{font-family:Onest,Arial,sans-serif;max-width:430px;line-height:1.5}.ds-card a{display:block;color:var(--ink,#101523);text-decoration:none;border-radius:var(--photo-radius,12px)}.ds-photo{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:1.8;background:var(--surface,#f5f7fb);border-radius:var(--photo-radius,12px);color:var(--muted,#525d73)}.ds-meta{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;padding-top:14px}.ds-meta h2,.ds-meta strong{font-size:1.125rem;font-weight:675;line-height:1.35;letter-spacing:-.02em;margin:0}.ds-meta strong{font-variant-numeric:tabular-nums}.ds-meta span,.ds-card p{font-size:.9375rem;font-weight:460}.ds-card p{margin:5px 0 12px;color:var(--muted,#525d73);font-weight:400}.ds-card a:hover h2,.ds-card a:active h2{color:var(--primary,#1035c9)}.ds-card a:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}"
+    },
+    {
+      "name": "Поле переписки",
+      "kind": "input",
+      "refersTo": "composer",
+      "description": "Ввод сообщения с общей рамкой и кнопкой отправки.",
+      "html": "<div class=\"ds-composer\"><textarea rows=\"1\" aria-label=\"Сообщение\" placeholder=\"Сообщение консультанту\">Есть ли балкон?</textarea><button type=\"button\" aria-label=\"Отправить\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21V3m-7 7 7-7 7 7\"/></svg></button></div>",
+      "css": ".ds-composer{display:flex;align-items:flex-end;gap:10px;padding:10px 10px 10px 18px;border:1px solid var(--field-line,#818ca0);border-radius:13px;background:white}.ds-composer:focus-within{outline:2px solid var(--primary,#1035c9);outline-offset:1px}.ds-composer textarea{font-family:Onest,Arial,sans-serif;font-size:1rem;line-height:1.5;resize:none;flex:1;min-width:0;border:none;outline:none;padding:10px 0;color:var(--ink,#101523);caret-color:var(--primary,#1035c9)}.ds-composer button{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius,8px);background:var(--primary,#1035c9);color:white;padding:0;border:none}.ds-composer button:hover:not(:disabled){background:var(--active,#09299e)}.ds-composer button{box-sizing:border-box;font-family:Onest,Arial,sans-serif;cursor:pointer;transition:background-color .16s,color .16s,border-color .16s}.ds-composer button:active:not(:disabled){transform:translateY(1px)}.ds-composer button:focus-visible{outline:3px solid var(--ink,#101523);outline-offset:3px}.ds-composer button:disabled{opacity:.58;cursor:not-allowed}@media (prefers-reduced-motion:reduce){.ds-composer button{transition:none}}.ds-composer button:disabled{opacity:1;background:var(--surface,#f5f7fb);color:var(--muted,#525d73)}"
+    },
+    {
+      "name": "Источник ответа",
+      "kind": "custom",
+      "refersTo": "source-summary",
+      "description": "Справочный материал раскрывается под ответом консультанта.",
+      "html": "<details class=\"ds-source\"><summary><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14\"/></svg><span>Источник · Просмотр жилья</span><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></summary><p>Время просмотра согласуется отдельно.</p></details>",
+      "css": ".ds-source{font-family:Onest,Arial,sans-serif;color:var(--ink,#101523);font-size:.9375rem;border-top:1px solid var(--line,#dce1ea)}.ds-source summary{display:flex;align-items:center;gap:10px;padding-block:13px;color:var(--primary,#1035c9);font-weight:565;list-style:none}.ds-source summary:hover,.ds-source summary:active{cursor:pointer}.ds-source summary:focus-visible{outline:3px solid var(--primary,#1035c9);outline-offset:3px}.ds-source summary svg:last-child{margin-left:auto;transition:transform .24s var(--ease,cubic-bezier(.16,1,.3,1))}.ds-source[open] summary svg:last-child{transform:rotate(180deg)}.ds-source p{margin:0;line-height:1.62;max-width:72ch}@media (prefers-reduced-motion:reduce){.ds-source summary svg:last-child{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Городской архитектурный фотоальбом",
+    "overview": "На главной фасад занимает правую часть панорамы. Слева на светлом небе читается заголовок, где город выделен синим курсивом. Рядом с предложением начать диалог видна форма самостоятельного поиска.\n\nВ каталоге главное место занимают фотографии и подписи к ним. В переписке, профиле и управлении тот же ритм задают короткие заголовки, тонкие линии и выровненные по колонкам данные.",
+    "keyCharacteristics": [
+      "Плотный набор заголовков и один курсивный акцент.",
+      "Две синие плоскости знака на белой шапке.",
+      "Цена, адрес и параметры рядом с фотографией."
+    ],
+    "rules": [
+      {
+        "name": "The Status Rule",
+        "body": "Каждый цветной индикатор статуса сопровождает текст с названием состояния.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do Сохраняйте оба пути поиска на первом экране главной.",
+      "Do Показывайте стоимость вместе с валютой и периодом аренды.",
+      "Do Сохраняйте видимый фокус при переходе между карточкой и избранным."
+    ],
+    "donts": [
+      "Don't Не помещайте текст поверх пёстрого фасада.",
+      "Don't Не добавляйте тени и внешние рамки каждой карточке объявления.",
+      "Don't Не подменяйте данные каталога рекламными оценками и вымышленными отзывами."
+    ]
+  }
+}

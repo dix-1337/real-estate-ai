@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import Literal
 from uuid import uuid4
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +18,9 @@ from real_estate_ai.config import Settings
 from real_estate_ai.infrastructure.database import create_database_engine
 from real_estate_ai.infrastructure.queue import create_queue
 from real_estate_ai.infrastructure.storage import S3Storage
+from real_estate_ai.modules.ai_consultant.gateway import Gateway
+from real_estate_ai.modules.ai_consultant.router import router as assistant_router
+from real_estate_ai.modules.clients.favorites import router as favorites_router
 from real_estate_ai.modules.identity.profile import Profile
 from real_estate_ai.modules.identity.recovery import PasswordRecovery
 from real_estate_ai.modules.identity.registration import Registration
@@ -30,6 +34,9 @@ from real_estate_ai.modules.identity.verification_mail import (
     register_recovery_mail,
     register_verification_mail,
 )
+from real_estate_ai.modules.properties.admin import router as property_admin_router
+from real_estate_ai.modules.properties.router import router as properties_router
+from real_estate_ai.modules.requests.viewings import router as viewings_router
 from real_estate_ai.problems import Problem, problem_response
 
 logger = logging.getLogger("real_estate_ai")
@@ -76,8 +83,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 register_email_change_notice(app.state.queue, app.state.settings),
                 app.state.settings.security_marker_dir,
             )
-            app.state.ready = True
-            yield
+            async with httpx.AsyncClient(
+                follow_redirects=False, trust_env=False, timeout=18
+            ) as client:
+                app.state.gateway = Gateway(app.state.settings, client)
+                app.state.ready = True
+                yield
     finally:
         app.state.ready = False
         await engine.dispose()
@@ -99,7 +110,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception:
             # Logs and responses only contain fields chosen by the application.
             response = problem_response(request, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
-        if request.url.path.startswith(("/api/v1/auth/", "/api/v1/account/")):
+        if request.url.path.startswith(
+            (
+                "/api/v1/auth/",
+                "/api/v1/account/",
+                "/api/v1/admin/",
+                "/api/v1/assistant",
+                "/api/v1/requests",
+            )
+        ):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["Referrer-Policy"] = "no-referrer"
@@ -158,6 +177,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(identity_router)
     app.include_router(account_router)
+    app.include_router(properties_router)
+    app.include_router(property_admin_router)
+    app.include_router(favorites_router)
+    app.include_router(viewings_router)
+    app.include_router(assistant_router)
     return app
 
 

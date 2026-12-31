@@ -1,17 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import { bootstrap, IdentityRequestError } from "@/shared/api/identity-client";
 
 export const emailSchema = z.string().trim().min(1).max(1024);
 export const passwordSchema = z.string().min(1).max(512);
-const subscribe = () => () => {};
-
-export function useHydrated() {
-  return useSyncExternalStore(subscribe, () => true, () => false);
-}
 
 export function useEmailToken() {
   const token = useRef("");
@@ -19,8 +14,8 @@ export function useEmailToken() {
 
   useEffect(() => {
     const readFragment = () => {
-      if (window.location.hash) {
-        const fragment = window.location.hash.slice(1);
+      const fragment = window.location.hash.slice(1);
+      if (fragment && fragment !== "main-content") {
         token.current = /^[A-Za-z0-9_-]{43}$/.test(fragment) ? fragment : "";
         window.history.replaceState(window.history.state, "", window.location.pathname);
       }
